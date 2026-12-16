@@ -1,0 +1,136 @@
+commodity CAD
+  format 1.00 CAD
+  default
+
+commodity TDB162
+  format 1.000 TDB162
+
+account Assets:Bank:Checking
+account Assets:Investments:RRSP:CAD
+account Assets:Investments:RRSP:TDB162
+  commodity TDB162
+account Expenses:Groceries
+account Liabilities:Credit:AMEX
+
+; basic balanced transaction with implicit posting amount
+2008/04/02 COSTCO WHOLESALE
+  Expenses:Groceries       37.92 CAD
+  Liabilities:Credit:AMEX
+
+; empty description + mixed-commodity conversion
+2008/04/03
+  Assets:Investments:RRSP:TDB162  462.250 TDB162
+  Assets:Investments:RRSP:CAD     -6,000.00 CAD
+
+; special characters & ampersand (not HTML-escaped in JSON)
+2008/04/04 [PR]PC #7959 BELL'S & CO
+  Expenses:Groceries    125.66 CAD
+  Assets:Bank:Checking -125.66 CAD
+
+; code, multi-line transaction & posting notes, tags, and balance assertion
+2008/04/05 (CHK101) Weekly Shop ; hello #trip:home
+  ; second tx note
+  Expenses:Groceries      1,010.00 CAD ; #cat:food
+    ; posting follow-up note
+  Assets:Bank:Checking   -1,010.00 CAD = -1,135.66 CAD ; checked
+    ; trailing posting note
+
+test dump -t
+[
+	{
+		"description": "COSTCO WHOLESALE",
+		"location": "tests/cmd/dump/transactions.test:16",
+		"posted": "2008/04/02",
+		"postings": [
+			{
+				"account": "Expenses:Groceries",
+				"balance": "37.92 CAD",
+				"balance_asserted": false,
+				"quantity": "37.92 CAD"
+			},
+			{
+				"account": "Liabilities:Credit:AMEX",
+				"balance": "-37.92 CAD",
+				"balance_asserted": false,
+				"quantity": "-37.92 CAD"
+			}
+		]
+	},
+	{
+		"description": "",
+		"location": "tests/cmd/dump/transactions.test:21",
+		"posted": "2008/04/03",
+		"postings": [
+			{
+				"account": "Assets:Investments:RRSP:TDB162",
+				"balance": "462.250 TDB162",
+				"balance_asserted": false,
+				"quantity": "462.250 TDB162"
+			},
+			{
+				"account": "Assets:Investments:RRSP:CAD",
+				"balance": "-6000.00 CAD",
+				"balance_asserted": false,
+				"quantity": "-6000.00 CAD"
+			}
+		]
+	},
+	{
+		"description": "[PR]PC #7959 BELL'S & CO",
+		"location": "tests/cmd/dump/transactions.test:26",
+		"posted": "2008/04/04",
+		"postings": [
+			{
+				"account": "Expenses:Groceries",
+				"balance": "163.58 CAD",
+				"balance_asserted": false,
+				"quantity": "125.66 CAD"
+			},
+			{
+				"account": "Assets:Bank:Checking",
+				"balance": "-125.66 CAD",
+				"balance_asserted": false,
+				"quantity": "-125.66 CAD"
+			}
+		]
+	},
+	{
+		"code": "CHK101",
+		"description": "Weekly Shop",
+		"location": "tests/cmd/dump/transactions.test:31",
+		"notes": [
+			"hello #trip:home",
+			"second tx note"
+		],
+		"posted": "2008/04/05",
+		"postings": [
+			{
+				"account": "Expenses:Groceries",
+				"balance": "1173.58 CAD",
+				"balance_asserted": false,
+				"notes": [
+					"#cat:food",
+					"posting follow-up note"
+				],
+				"quantity": "1010.00 CAD",
+				"tags": {
+					"cat": "food"
+				}
+			},
+			{
+				"account": "Assets:Bank:Checking",
+				"balance": "-1135.66 CAD",
+				"balance_asserted": true,
+				"notes": [
+					"checked",
+					"trailing posting note"
+				],
+				"quantity": "-1010.00 CAD"
+			}
+		],
+		"tags": {
+			"trip": "home"
+		}
+	}
+]
+end test

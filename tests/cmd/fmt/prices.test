@@ -1,0 +1,19 @@
+commodity CAD
+  format 1.00 CAD
+  default
+
+commodity TDB162
+  format 1.0000 TDB162
+
+P 2020/07/15 TDB162 12.34 CAD
+P 2020/06/01 TDB162 1,009.45 CAD
+
+test fmt -p
+P 2020/06/01 TDB162 1009.45 CAD
+P 2020/07/15 TDB162 12.34 CAD
+end test
+
+test fmt -p -ledger
+P 2020/06/01 "TDB162" 1009.45 CAD
+P 2020/07/15 "TDB162" 12.34 CAD
+end test

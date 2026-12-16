@@ -18,21 +18,31 @@ It is designed to be developed, tested, and linted independently of the parent G
 - `src/commodity.ts`: `Commodity`, `Amount` (float-based for UI visualization), `Price`, and weekly time-scale price `Conversion` functions (`newConversion`, `composeConversions`).
 - `src/account.ts`: `Account`, `Transaction`, `Posting` models, tree traversal (`allChildren`, `withAllChildPostings`), and JSON loaders.
 - `src/utils.ts`: Date helpers, `groupBy`, `PostingGroup`, `AccountPostingGroups`, `topN`, and account name shortening.
-- `src/ui.ts`: Entrypoint (`initializeUI`) that reads `#importedCommodities`, `#importedPrices`, `#importedAccounts`, and `#importedTransactions` from the DOM and wires top-level controls.
+- `src/ui.ts`: Entrypoint (`initializeUI`) that reads `#importedJournal` from the DOM, decodes it, calls `loadJournal()`, and wires top-level controls.
 - `src/views.ts`: Global UI `State`, `Aggregation` intervals (`None`, `Weekly`, `Monthly`, `Quarterly`, `Yearly`), `AggregationStyle` (`Flows` vs. `Balances`), view registry (`Views`), and view control bar rendering.
 - `src/viewsBalances.ts`, `src/viewsBalancesChart.ts`, `src/viewsRegister.ts`, `src/viewsAggregatedRegisterChart.ts`: Individual tabular and chart view implementations.
-- `spec/*.spec.ts`: Node test runner (`node:test`) unit test suites (`commodity.spec.ts`, `utils.spec.ts`, `setup.ts`).
+- `spec/`: Node test runner (`node:test`) suites (`fixtures.spec.ts`, `account.spec.ts`, `commodity.spec.ts`, `utils.spec.ts`, `setup.ts`) and fixture journals (`spec/fixtures/*.test`, `spec/fixtures/*.coin`, and generated `*.json`).
 
 ## JSON Data Contract
 
-The viewer reads four `<script type="application/json">` elements injected into the HTML page before `body.html`:
+The viewer reads a single `<script type="application/json" data-encoding="gzip+base64" id="importedJournal">` element (plain JSON also works when `data-encoding` is omitted) injected into the HTML page before `body.html`, containing a `Journal` object (matching `coin dump`):
 
-1. `#importedCommodities`: Map of commodity ID to `{ id, name, decimals, location? }`.
-2. `#importedPrices`: Array of `{ commodity, currency, time, value, location? }`.
-3. `#importedAccounts`: Map of full account name to `{ fullName, name, commodity, parent?, closed?, location? }` (parents listed before children).
-4. `#importedTransactions`: Array of `{ posted, description, code?, notes?, tags?, location?, postings: [{ account, quantity, balance, balance_asserted?, notes?, tags? }] }`.
+1. `commodities`: Map of commodity ID to `{ id, name, decimals, location?, code?, symbol?, nomarket? }`.
+2. `prices`: Array of `{ commodity, currency, time, value, location? }`.
+3. `accounts`: Map of full account name to `{ fullName, name, description?, commodity, parent?, closed?, code?, location? }` (parents listed before children).
+4. `transactions`: Array of `{ posted, description, code?, notes?, tags?, location?, postings: [{ account, quantity, balance, balance_asserted?, notes?, tags? }] }`.
 
 See [`README.md`](README.md) for full JSON examples. Do not change this schema without updating `cmd/coin2html/main.go` in the parent Go project.
+
+## Testing & Fixture Guidelines
+
+- **Prefer fixture tests (`spec/fixtures/*.test`) over TypeScript code tests whenever possible**:
+  - `spec/fixtures.spec.ts` runs Go-style single-file `.test` fixtures containing `.coin` journal input plus `test <cmd> [args]` … `end test` stanzas (supporting `balances`, `children`, `postings`, `groups`, `convert`—extend the dispatcher when a new query shape recurs).
+  - Leaving a `test ...` / `end test` body empty auto-populates the expected output on `npm test`; always review the resulting diff before committing.
+- **Seed TypeScript unit specs from `.coin` fixtures**:
+  - When TypeScript assertions are needed (e.g., object graph navigation, state transitions, or APIs that don't fit text tables), author a small `.coin` fixture under `spec/fixtures/` and load its generated JSON via `loadFixture(name)` in `spec/setup.ts` instead of hand-writing JSON or constructing large object graphs in code (see `spec/account.spec.ts` + `spec/fixtures/accounts.coin` as a template).
+- **Regenerating companion `.json` fixtures**:
+  - After adding or editing `spec/fixtures/*.test` or `spec/fixtures/*.coin`, regenerate the checked-in `.json` files from the repo root with `make coin && make fixtures-ts` (which runs `coin dump`). Checked-in `.json` files keep `npm test` standalone with zero Go dependency at test time.
 
 ## Development & Verification Commands
 

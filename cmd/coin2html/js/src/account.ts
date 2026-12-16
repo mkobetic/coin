@@ -1,5 +1,13 @@
 import type { TimeInterval } from "d3-time";
-import { Amount, Commodity } from "./commodity";
+import {
+  Amount,
+  Commodity,
+  type importedCommodities,
+  type importedPrices,
+  loadCommodities,
+  loadPrices,
+  resetCommodities,
+} from "./commodity";
 import {
   type AccountBalanceAndTotal,
   type AccountPostingGroups,
@@ -181,25 +189,27 @@ export class Transaction {
   }
 }
 
-type importedAccounts = Record<
+export type importedAccounts = Record<
   string,
   {
     name: string;
     fullName: string;
+    description?: string;
     commodity: string;
-    parent: string;
+    parent?: string;
     closed?: string;
-    location: string;
+    code?: string;
+    location?: string;
   }
 >;
-type importedTransactions = {
+export type importedTransactions = {
   posted: string;
   description: string;
-  location: string;
+  location?: string;
   postings: {
     account: string;
     balance: string;
-    balance_asserted: boolean;
+    balance_asserted?: boolean;
     quantity: string;
     notes?: string[];
     tags?: Tags;
@@ -209,17 +219,53 @@ type importedTransactions = {
   tags?: Tags;
 }[];
 
+export type importedJournal = {
+  commodities: importedCommodities;
+  prices?: importedPrices;
+  accounts: importedAccounts;
+  transactions?: importedTransactions;
+};
+
 // min and max transaction date from the dataset
 export let MinDate = new Date();
 export let MaxDate = new Date(0);
 
 export const Accounts: Record<string, Account> = {};
 export const Roots: Account[] = [];
-export function loadAccounts(source: string) {
-  const importedAccounts = JSON.parse(source) as importedAccounts;
-  for (const impAccount of Object.values(importedAccounts)) {
+
+export function resetAccounts() {
+  for (const key of Object.keys(Accounts)) {
+    delete Accounts[key];
+  }
+  Roots.length = 0;
+  MinDate = new Date();
+  MaxDate = new Date(0);
+}
+
+export function resetJournal() {
+  resetAccounts();
+  resetCommodities();
+}
+
+export function loadJournal(source: string | importedJournal) {
+  const journal =
+    typeof source === "string"
+      ? (JSON.parse(source) as importedJournal)
+      : source;
+  loadCommodities(journal.commodities);
+  if (journal.prices) loadPrices(journal.prices);
+  loadAccounts(journal.accounts);
+  if (journal.transactions) loadTransactions(journal.transactions);
+}
+
+export function loadAccounts(source: string | importedAccounts) {
+  const imported =
+    typeof source === "string"
+      ? (JSON.parse(source) as importedAccounts)
+      : source;
+  for (const impAccount of Object.values(imported)) {
     if (impAccount.name == "Root") continue;
-    const parent = Accounts[impAccount.parent];
+    const parent = impAccount.parent ? Accounts[impAccount.parent] : undefined;
     const account = new Account(
       impAccount.name,
       impAccount.fullName,
@@ -235,9 +281,13 @@ export function loadAccounts(source: string) {
   }
 }
 
-export function loadTransactions(source: string) {
-  const importedTransactions = JSON.parse(source) as importedTransactions;
-  for (const impTransaction of Object.values(importedTransactions)) {
+export function loadTransactions(source: string | importedTransactions) {
+  const imported =
+    typeof source === "string"
+      ? (JSON.parse(source) as importedTransactions)
+      : source;
+  if (!imported || imported.length === 0) return;
+  for (const impTransaction of Object.values(imported)) {
     const posted = new Date(impTransaction.posted);
     if (posted < MinDate) MinDate = posted;
     if (MaxDate < posted) MaxDate = posted;
@@ -260,7 +310,7 @@ export function loadTransactions(source: string) {
         account,
         quantity,
         balance,
-        impPosting.balance_asserted,
+        impPosting.balance_asserted ?? false,
         impPosting.notes,
         impPosting.tags,
       );

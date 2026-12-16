@@ -60,6 +60,12 @@ test-fixtures:
 test-ts:
 	npm --prefix cmd/coin2html/js test
 
+fixtures-ts:
+	@for f in cmd/coin2html/js/spec/fixtures/*.test cmd/coin2html/js/spec/fixtures/*.coin; do \
+		[ -e "$$f" ] || continue; \
+		$(shell go env GOPATH)/bin/coin dump "$$f" > "$${f%.*}.json"; \
+	done
+
 fmt:
 	gofmt -s -l -w .
 
@@ -113,4 +119,4 @@ dist: setup-ts
 dist-clean:
 	rm -rf dist/*
 
-.PHONY: build coin test test-fixtures test-go test-ts fmt lint lint-ts cover browse-coverage dist dist-clean
+.PHONY: build coin test test-fixtures test-go test-ts fixtures-ts fmt lint lint-ts cover browse-coverage dist dist-clean

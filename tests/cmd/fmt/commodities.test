@@ -1,0 +1,42 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+commodity NBC814
+  note Index Fund
+  format 1,000.0000 NBC814
+  nomarket
+
+commodity BND
+  format 1 BND
+
+test fmt -c
+commodity BND
+  format 1 BND
+
+commodity CAD
+  note Canadian Dollar
+  format 1.00 CAD
+
+commodity NBC814
+  note Index Fund
+  format 1.0000 NBC814
+  nomarket
+
+end test
+
+test fmt -c -ledger
+commodity BND
+  format 1 BND
+
+commodity CAD
+  note Canadian Dollar
+  format 1.00 CAD
+
+commodity "NBC814"
+  note Index Fund
+  format 1.0000 "NBC814"
+  nomarket
+
+end test

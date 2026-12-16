@@ -2,7 +2,6 @@ package coin
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"sort"
@@ -325,6 +324,9 @@ func (a *Account) MarshalJSON() ([]byte, error) {
 		"fullName":  a.FullName,
 		"commodity": a.Commodity.Id,
 	}
+	if a.Description != "" {
+		value["description"] = a.Description
+	}
 	if a.Location() != "" {
 		value["location"] = a.Location()
 	}
@@ -336,7 +338,6 @@ func (a *Account) MarshalJSON() ([]byte, error) {
 	}
 	if a.Parent != nil {
 		value["parent"] = a.Parent.FullName
-
 	}
-	return json.MarshalIndent(value, "", "\t")
+	return marshalJSON(value)
 }

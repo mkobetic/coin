@@ -16,6 +16,9 @@ func init() {
 
 type cmdFormat struct {
 	flagsWithUsage
+	commodities bool
+	accounts    bool
+	prices      bool
 	ledger      bool
 	replace     bool
 	trimWS      bool
@@ -27,7 +30,10 @@ func (*cmdFormat) newCommand(names ...string) command {
 	cmd.FlagSet = newCommand(&cmd, names...)
 	setUsage(cmd.FlagSet, `(format|fmt|f) [flags] files...
 
-Output transactions from specified files sorted and in the standard format.`)
+Output transactions (or commodities/accounts/prices) sorted and in the standard format.`)
+	cmd.BoolVar(&cmd.commodities, "c", false, "format commodities instead of transactions")
+	cmd.BoolVar(&cmd.accounts, "a", false, "format accounts instead of transactions")
+	cmd.BoolVar(&cmd.prices, "p", false, "format prices instead of transactions")
 	cmd.BoolVar(&cmd.ledger, "ledger", false, "use ledger compatible format")
 	cmd.BoolVar(&cmd.replace, "i", false, "format files in-place")
 	cmd.BoolVar(&cmd.trimWS, "t", false, "trim excessive whitespace from descriptions")
@@ -36,12 +42,43 @@ Output transactions from specified files sorted and in the standard format.`)
 }
 
 func (cmd *cmdFormat) init() {
+	if cmd.prices {
+		coin.LoadPrices()
+		coin.ResolvePrices()
+		return
+	}
 	coin.LoadFile(coin.CommoditiesFile)
+	if cmd.commodities {
+		return
+	}
 	coin.LoadFile(coin.AccountsFile)
 	coin.ResolveAccounts()
 }
 
 func (cmd *cmdFormat) execute(f io.Writer) {
+	if cmd.commodities {
+		coin.CommoditiesDo(func(c *coin.Commodity) {
+			check.NoError(c.Write(f, cmd.ledger), "writing commodity")
+			fmt.Fprintln(f)
+		})
+		return
+	}
+	if cmd.accounts {
+		coin.AccountsDo(func(a *coin.Account) {
+			if a == coin.Root || a == coin.Unbalanced {
+				return
+			}
+			check.NoError(a.Write(f, cmd.ledger), "writing account")
+			fmt.Fprintln(f)
+		})
+		return
+	}
+	if cmd.prices {
+		for _, p := range coin.Prices {
+			check.NoError(p.Write(f, cmd.ledger), "writing price")
+		}
+		return
+	}
 	if len(cmd.Args()) == 0 { // for testing
 		cmd.writeTransactions(f)
 		return

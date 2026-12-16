@@ -307,20 +307,38 @@ export function price(strings: TemplateStringsArray): Price {
   return Price.parse(strings[0]);
 }
 
-type importedCommodities = Record<
+export type importedCommodities = Record<
   string,
-  { id: string; name: string; decimals: number; location: string }
+  {
+    id: string;
+    name: string;
+    decimals: number;
+    location?: string;
+    code?: string;
+    symbol?: string;
+    nomarket?: boolean;
+  }
 >;
-type importedPrices = {
+export type importedPrices = {
   commodity: string;
+  currency?: string;
   time: string;
   value: string;
-  location: string;
+  location?: string;
 }[];
 
-export function loadCommodities(source: string) {
-  const importedCommodities = JSON.parse(source) as importedCommodities;
-  for (const impCommodity of Object.values(importedCommodities)) {
+export function resetCommodities() {
+  for (const key of Object.keys(Commodities)) {
+    delete Commodities[key];
+  }
+}
+
+export function loadCommodities(source: string | importedCommodities) {
+  const imported =
+    typeof source === "string"
+      ? (JSON.parse(source) as importedCommodities)
+      : source;
+  for (const impCommodity of Object.values(imported)) {
     const commodity = new Commodity(
       impCommodity.id,
       impCommodity.name,
@@ -331,22 +349,25 @@ export function loadCommodities(source: string) {
   }
 }
 
-export function loadPrices(source: string) {
-  const importedPrices = JSON.parse(source) as importedPrices;
-  if (importedPrices) {
-    for (const imported of importedPrices) {
-      const commodity = Commodity.find(imported.commodity);
-      const amount = Amount.parse(imported.value);
-      if (amount.toString(false) != imported.value) {
+export function loadPrices(source: string | importedPrices) {
+  const imported =
+    typeof source === "string"
+      ? (JSON.parse(source) as importedPrices)
+      : source;
+  if (imported) {
+    for (const item of imported) {
+      const commodity = Commodity.find(item.commodity);
+      const amount = Amount.parse(item.value);
+      if (amount.toString(false) != item.value) {
         throw new Error(
-          `Parsed amount "${amount}" doesn't match imported "${imported.value}"`,
+          `Parsed amount "${amount}" doesn't match imported "${item.value}"`,
         );
       }
       const price = new Price(
         commodity,
-        new Date(imported.time),
+        new Date(item.time),
         amount,
-        imported.location,
+        item.location,
       );
       commodity.prices.push(price);
       amount.commodity.prices.push(price.reverse());

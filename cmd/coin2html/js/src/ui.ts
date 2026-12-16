@@ -2,13 +2,11 @@ import { select } from "d3-selection";
 import {
   type Account,
   Accounts,
-  loadAccounts,
-  loadTransactions,
+  loadJournal,
   MaxDate,
   MinDate,
   Roots,
 } from "./account";
-import { loadCommodities, loadPrices } from "./commodity";
 import { dateToString, decodeImportedData } from "./utils";
 import {
   EndDateInput,
@@ -30,16 +28,7 @@ async function getImportedData(id: string): Promise<string> {
 
 async function initializeUI() {
   // Need to load before initializing the UI state.
-  const [commodities, prices, accounts, transactions] = await Promise.all([
-    getImportedData("importedCommodities"),
-    getImportedData("importedPrices"),
-    getImportedData("importedAccounts"),
-    getImportedData("importedTransactions"),
-  ]);
-  loadCommodities(commodities);
-  loadPrices(prices);
-  loadAccounts(accounts);
-  loadTransactions(transactions);
+  loadJournal(await getImportedData("importedJournal"));
   State.SelectedAccount = Accounts.Assets;
   State.SelectedView = Object.keys(Views.Assets)[0];
   State.StartDate = MinDate;

@@ -14,198 +14,68 @@ func unmarshalMap(t *testing.T, data []byte) map[string]interface{} {
 	return m
 }
 
-func Test_AmountMarshalJSON(t *testing.T) {
-	c := &Commodity{Id: "CAD", Decimals: 2}
-	amt := MustParseAmount("-1234.50", c)
-	data, err := json.Marshal(amt)
-	assert.NoError(t, err)
-	assert.Equal(t, string(data), `"-1234.50 CAD"`)
-
-	c0 := &Commodity{Id: "BND", Decimals: 0}
-	amt0 := MustParseAmount("42", c0)
-	data, err = json.Marshal(amt0)
+// Happy-path MarshalJSON coverage lives in tests/cmd/dump/*.test;
+// these tests cover in-memory edge cases (empty Location, GnuCash Code, nil Balance, nil Journal globals).
+func Test_MarshalJSONEdgeCases(t *testing.T) {
+	c0 := &Commodity{Id: "BND", Decimals: 0, Code: "MF-BND"}
+	data, err := json.Marshal(MustParseAmount("42", c0))
 	assert.NoError(t, err)
 	assert.Equal(t, string(data), `"42 BND"`)
-}
 
-func Test_CommodityMarshalJSON(t *testing.T) {
-	minimal := &Commodity{Id: "CAD", Name: "Canadian Dollar", Decimals: 2}
-	data, err := json.Marshal(minimal)
+	// In-memory Commodity with Code and no file location
+	data, err = json.Marshal(c0)
 	assert.NoError(t, err)
-	m := unmarshalMap(t, data)
-	assert.Equal(t, m["id"], "CAD")
-	assert.Equal(t, m["name"], "Canadian Dollar")
-	assert.Equal(t, m["decimals"], float64(2))
-	_, hasLoc := m["location"]
-	_, hasCode := m["code"]
-	assert.False(t, hasLoc)
-	assert.False(t, hasCode)
-
-	full := &Commodity{
-		Id:       "NBC814",
-		Name:     "Index Fund",
-		Decimals: 4,
-		Code:     "MF-814",
-		file:     "commodities.coin",
-		line:     10,
-	}
-	data, err = json.Marshal(full)
-	assert.NoError(t, err)
-	m = unmarshalMap(t, data)
-	assert.Equal(t, m["id"], "NBC814")
-	assert.Equal(t, m["code"], "MF-814")
-	assert.Equal(t, m["location"], "commodities.coin:10")
-}
-
-func Test_PriceMarshalJSON(t *testing.T) {
-	cad := &Commodity{Id: "CAD", Decimals: 2}
-	usd := &Commodity{Id: "USD", Decimals: 2}
-
-	minimal := &Price{
-		Commodity: usd,
-		Currency:  cad,
-		Value:     MustParseAmount("1.35", cad),
-		Time:      MustParseDate("2020/05/15"),
-	}
-	data, err := json.Marshal(minimal)
-	assert.NoError(t, err)
-	m := unmarshalMap(t, data)
-	assert.Equal(t, m["time"], "2020/05/15")
-	assert.Equal(t, m["commodity"], "USD")
-	assert.Equal(t, m["currency"], "CAD")
-	assert.Equal(t, m["value"], "1.35 CAD")
-	_, hasLoc := m["location"]
+	cm := unmarshalMap(t, data)
+	assert.Equal(t, cm["code"], "MF-BND")
+	_, hasLoc := cm["location"]
 	assert.False(t, hasLoc)
 
-	withLoc := &Price{
-		Commodity: usd,
-		Currency:  cad,
-		Value:     MustParseAmount("1.36", cad),
-		Time:      MustParseDate("2020/05/16"),
-		file:      "prices.coin",
-		line:      7,
-	}
-	data, err = json.Marshal(withLoc)
-	assert.NoError(t, err)
-	m = unmarshalMap(t, data)
-	assert.Equal(t, m["location"], "prices.coin:7")
-}
-
-func Test_AccountMarshalJSON(t *testing.T) {
+	// In-memory Price with no file location
 	cad := &Commodity{Id: "CAD", Decimals: 2}
-	parent := &Account{Name: "Assets", FullName: "Assets", Commodity: cad}
-
-	minimal := &Account{
-		Name:      "Assets",
-		FullName:  "Assets",
-		Commodity: cad,
-	}
-	data, err := json.Marshal(minimal)
-	assert.NoError(t, err)
-	m := unmarshalMap(t, data)
-	assert.Equal(t, m["name"], "Assets")
-	assert.Equal(t, m["fullName"], "Assets")
-	assert.Equal(t, m["commodity"], "CAD")
-	for _, opt := range []string{"location", "closed", "code", "parent"} {
-		_, ok := m[opt]
-		assert.False(t, ok, "unexpected field %s", opt)
-	}
-
-	full := &Account{
-		Name:      "Checking",
-		FullName:  "Assets:Checking",
-		Commodity: cad,
-		Parent:    parent,
-		Closed:    MustParseDate("2021/12/31"),
-		Code:      "1010",
-		file:      "accounts.coin",
-		line:      12,
-	}
-	data, err = json.Marshal(full)
-	assert.NoError(t, err)
-	m = unmarshalMap(t, data)
-	assert.Equal(t, m["name"], "Checking")
-	assert.Equal(t, m["fullName"], "Assets:Checking")
-	assert.Equal(t, m["parent"], "Assets")
-	assert.Equal(t, m["closed"], "2021/12/31")
-	assert.Equal(t, m["code"], "1010")
-	assert.Equal(t, m["location"], "accounts.coin:12")
-}
-
-func Test_PostingAndTransactionMarshalJSON(t *testing.T) {
-	cad := &Commodity{Id: "CAD", Decimals: 2}
-	a1 := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: cad}
-	a2 := &Account{Name: "Food", FullName: "Expenses:Food", Commodity: cad}
-
-	pMin := &Posting{
-		Account:  a1,
-		Quantity: MustParseAmount("-25.00", cad),
-	}
-	data, err := json.Marshal(pMin)
+	data, err = json.Marshal(&Price{Commodity: c0, Currency: cad, Value: MustParseAmount("10.00", cad), Time: MustParseDate("2020/05/15")})
 	assert.NoError(t, err)
 	pm := unmarshalMap(t, data)
-	assert.Equal(t, pm["account"], "Assets:Bank")
-	assert.Equal(t, pm["quantity"], "-25.00 CAD")
-	for _, opt := range []string{"balance", "balance_asserted", "notes", "tags"} {
-		_, ok := pm[opt]
-		assert.False(t, ok, "unexpected field %s", opt)
-	}
+	_, hasLoc = pm["location"]
+	assert.False(t, hasLoc)
 
-	pFull := &Posting{
-		Account:         a2,
-		Quantity:        MustParseAmount("25.00", cad),
-		Balance:         MustParseAmount("100.00", cad),
-		BalanceAsserted: true,
-		Notes:           []string{"groceries #cat:food"},
-		Tags:            ParseTags("groceries #cat:food"),
-	}
-	data, err = json.Marshal(pFull)
+	// In-memory Account with Code and no file location
+	acct := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: cad, Code: "1010"}
+	data, err = json.Marshal(acct)
 	assert.NoError(t, err)
-	pm = unmarshalMap(t, data)
-	assert.Equal(t, pm["account"], "Expenses:Food")
-	assert.Equal(t, pm["quantity"], "25.00 CAD")
-	assert.Equal(t, pm["balance"], "100.00 CAD")
-	assert.Equal(t, pm["balance_asserted"], true)
-	assert.NotNil(t, pm["notes"])
-	assert.NotNil(t, pm["tags"])
+	am := unmarshalMap(t, data)
+	assert.Equal(t, am["code"], "1010")
+	_, hasLoc = am["location"]
+	assert.False(t, hasLoc)
 
-	// Minimal transaction
-	tMin := &Transaction{
-		Description: "Coffee",
-		Posted:      MustParseDate("2020/03/10"),
-		Postings:    []*Posting{pMin},
-	}
-	data, err = json.Marshal(tMin)
+	// Posting without computed Balance and Transaction without file location
+	p := &Posting{Account: acct, Quantity: MustParseAmount("-25.00", cad)}
+	data, err = json.Marshal(p)
+	assert.NoError(t, err)
+	postMap := unmarshalMap(t, data)
+	_, hasBal := postMap["balance"]
+	assert.False(t, hasBal)
+
+	data, err = json.Marshal(&Transaction{Description: "Coffee", Posted: MustParseDate("2020/03/10"), Postings: []*Posting{p}})
 	assert.NoError(t, err)
 	tm := unmarshalMap(t, data)
-	assert.Equal(t, tm["description"], "Coffee")
-	assert.Equal(t, tm["posted"], "2020/03/10")
-	for _, opt := range []string{"location", "notes", "code", "tags"} {
-		_, ok := tm[opt]
-		assert.False(t, ok, "unexpected field %s", opt)
-	}
+	_, hasLoc = tm["location"]
+	assert.False(t, hasLoc)
+}
 
-	// Full transaction
-	tFull := &Transaction{
-		Description: "Grocery Store",
-		Posted:      MustParseDate("2020/03/11"),
-		Code:        "CHK101",
-		Notes:       []string{"weekly #trip:home"},
-		Tags:        ParseTags("weekly #trip:home"),
-		Postings:    []*Posting{pMin, pFull},
-		file:        "2020.coin",
-		line:        25,
-	}
-	data, err = json.Marshal(tFull)
+func Test_CurrentJournalNormalizesNilGlobals(t *testing.T) {
+	withCleanLedger(t)
+	Commodities = nil
+	Prices = nil
+	AccountsByName = nil
+	Transactions = nil
+
+	j := CurrentJournal()
+	assert.NotNil(t, j.Commodities)
+	assert.NotNil(t, j.Prices)
+	assert.NotNil(t, j.Accounts)
+	assert.NotNil(t, j.Transactions)
+
+	data, err := json.Marshal(j)
 	assert.NoError(t, err)
-	tm = unmarshalMap(t, data)
-	assert.Equal(t, tm["description"], "Grocery Store")
-	assert.Equal(t, tm["posted"], "2020/03/11")
-	assert.Equal(t, tm["code"], "CHK101")
-	assert.Equal(t, tm["location"], "2020.coin:25")
-	assert.NotNil(t, tm["notes"])
-	assert.NotNil(t, tm["tags"])
-	postings, ok := tm["postings"].([]interface{})
-	assert.True(t, ok)
-	assert.Equal(t, len(postings), 2)
+	assert.Equal(t, string(data), `{"commodities":{},"prices":[],"accounts":{},"transactions":[]}`)
 }

@@ -2,6 +2,8 @@
 package coin
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -46,6 +48,48 @@ var (
 	Branch    string // source branch
 	GoVersion string // Go version used to build
 )
+
+// Journal is a JSON-serializable snapshot of all loaded journal entities.
+type Journal struct {
+	Commodities  map[string]*Commodity `json:"commodities"`
+	Prices       []*Price              `json:"prices"`
+	Accounts     map[string]*Account   `json:"accounts"`
+	Transactions TransactionsByTime    `json:"transactions"`
+}
+
+// CurrentJournal returns a snapshot of the currently loaded journal globals,
+// normalizing nil maps and slices to empty values for JSON encoding.
+func CurrentJournal() *Journal {
+	j := &Journal{
+		Commodities:  Commodities,
+		Prices:       Prices,
+		Accounts:     AccountsByName,
+		Transactions: Transactions,
+	}
+	if j.Commodities == nil {
+		j.Commodities = map[string]*Commodity{}
+	}
+	if j.Prices == nil {
+		j.Prices = []*Price{}
+	}
+	if j.Accounts == nil {
+		j.Accounts = map[string]*Account{}
+	}
+	if j.Transactions == nil {
+		j.Transactions = TransactionsByTime{}
+	}
+	return j
+}
+
+func marshalJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
+}
 
 // Reset clears all loaded ledger state so tests and repeated runs start cleanly.
 func Reset() {

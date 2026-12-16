@@ -1,7 +1,6 @@
 package coin
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -89,5 +88,5 @@ func (p *Price) MarshalJSON() ([]byte, error) {
 	if p.Location() != "" {
 		value["location"] = p.Location()
 	}
-	return json.MarshalIndent(value, "", "\t")
+	return marshalJSON(value)
 }

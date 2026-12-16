@@ -23,42 +23,39 @@ Tests use Node's built-in test runner (`node:test`) bundled on the fly via `esbu
 
 # Data Format
 
-The ledger/journal data can potentially come from any source as long as it conforms to the following specification.
-
-## Commodities
-
-All commodities must be listed in a script element with `type` and `id` as follows
+The journal data can come from any source (such as `coin dump` or `coin2html`) as long as it conforms to the `Journal` JSON specification below and is placed inside a single `<script>` element (plain JSON, or gzip+base64 when `data-encoding="gzip+base64"` is set):
 
 ```html
-<script type="application/json" id="importedCommodities">
+<script type="application/json" id="importedJournal">
+{
+  "commodities": { ... },
+  "prices": [ ... ],
+  "accounts": { ... },
+  "transactions": [ ... ]
+}
+</script>
 ```
 
-The contents of the element must be a JSON object with a property for each commodity, where the property key is the ID of the commodity and the value is its definition.
-The `location` property is optional.
+## `commodities`
+
+A JSON object with a property for each commodity, where the property key is the ID of the commodity and the value is its definition.
+`location`, `code`, `symbol`, and `nomarket` are optional.
 
 Example:
 
 ```json
 	"CAD": {
-    "decimals": 2,
+		"decimals": 2,
 		"id": "CAD",
 		"location": "examples/yearly/commodities.coin:1",
 		"name": ""
 	}
 ```
 
-## Prices
+## `prices`
 
-Prices are optional, however if the ledger uses multiple commodities, there should be at least a single price point for each of the non-default commodities so that conversions can work at all.
-
-If provided, prices must be listed in a script element with `type` and `id` as follows
-
-```html
-<script type="application/json" id="importedPrices">
-```
-
-The contents of the element must be a JSON array where each element represents individual price entry.
-The `location` property is optional.
+An optional JSON array where each element represents an individual price entry. If the journal uses multiple commodities, there should be at least a single price point for each non-default commodity so conversions can work.
+`location` is optional.
 
 Example:
 
@@ -72,17 +69,11 @@ Example:
 }
 ```
 
-## Accounts
+## `accounts`
 
-All accounts must be listed in a script element with `type` and `id` as follows.
-
-```html
-<script type="application/json" id="importedAccounts">
-```
-
-The contents of the element must be a JSON object with a property for each account, where the property key is the full name of the account and the value is its definition.
-Parent accounts must be listed before the child accounts. The `parent` property should be omitted for root accounts, e.g `Assets`, `Income`, ...
-The `location` property is optional.
+A JSON object with a property for each account, where the property key is the full name of the account and the value is its definition.
+Parent accounts must be listed before child accounts. `parent` should be omitted for root accounts (e.g. `Assets`, `Income`, ...).
+`description`, `closed`, `code`, and `location` are optional.
 
 Example:
 
@@ -93,19 +84,13 @@ Example:
 		"location": "examples/yearly/accounts.coin:10",
 		"name": "Checking",
 		"parent": "Assets:Bank"
-	},
+	}
 ```
 
-## Transactions
+## `transactions`
 
-Transactions must be listed in a script element with type and id as follows.
-
-```html
-<script type="application/json" id="importedTransactions">
-```
-
-The contents of the element must be a JSON array where each element represents individual transaction.
-`notes`, `tags`, `location` and `balance_asserted` properties are optional.
+A JSON array where each element represents an individual transaction.
+`code`, `notes`, `tags`, `location`, and `balance_asserted` are optional.
 
 Example:
 

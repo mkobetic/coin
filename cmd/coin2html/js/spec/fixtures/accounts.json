@@ -1,0 +1,144 @@
+{
+	"commodities": {
+		"CAD": {
+			"decimals": 2,
+			"id": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:1",
+			"name": "Canadian Dollar"
+		}
+	},
+	"prices": [],
+	"accounts": {
+		"Assets": {
+			"commodity": "CAD",
+			"fullName": "Assets",
+			"name": "Assets",
+			"parent": "Root"
+		},
+		"Assets:Archive": {
+			"closed": "2020/02/01",
+			"commodity": "CAD",
+			"fullName": "Assets:Archive",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:8",
+			"name": "Archive",
+			"parent": "Assets"
+		},
+		"Assets:Archive:Old": {
+			"commodity": "CAD",
+			"fullName": "Assets:Archive:Old",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:10",
+			"name": "Old",
+			"parent": "Assets:Archive"
+		},
+		"Assets:Bank": {
+			"commodity": "CAD",
+			"fullName": "Assets:Bank",
+			"name": "Bank",
+			"parent": "Assets"
+		},
+		"Assets:Bank:Checking": {
+			"commodity": "CAD",
+			"description": "Main checking",
+			"fullName": "Assets:Bank:Checking",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:6",
+			"name": "Checking",
+			"parent": "Assets:Bank"
+		},
+		"Expenses": {
+			"commodity": "CAD",
+			"fullName": "Expenses",
+			"name": "Expenses",
+			"parent": "Root"
+		},
+		"Expenses:Food": {
+			"commodity": "CAD",
+			"fullName": "Expenses:Food",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:11",
+			"name": "Food",
+			"parent": "Expenses"
+		},
+		"Income": {
+			"commodity": "CAD",
+			"fullName": "Income",
+			"name": "Income",
+			"parent": "Root"
+		},
+		"Income:Salary": {
+			"commodity": "CAD",
+			"fullName": "Income:Salary",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:12",
+			"name": "Salary",
+			"parent": "Income"
+		},
+		"Root": {
+			"commodity": "CAD",
+			"fullName": "Root",
+			"name": "Root"
+		},
+		"Unbalanced": {
+			"commodity": "CAD",
+			"fullName": "Unbalanced",
+			"name": "Unbalanced",
+			"parent": "Root"
+		}
+	},
+	"transactions": [
+		{
+			"code": "101",
+			"description": "Paycheck",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:14",
+			"notes": [
+				"#income"
+			],
+			"posted": "2020/01/10",
+			"postings": [
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1000.00 CAD",
+					"balance_asserted": true,
+					"quantity": "1000.00 CAD"
+				},
+				{
+					"account": "Income:Salary",
+					"balance": "-1000.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-1000.00 CAD"
+				}
+			],
+			"tags": {
+				"income": ""
+			}
+		},
+		{
+			"description": "Grocery Store",
+			"location": "cmd/coin2html/js/spec/fixtures/accounts.coin:18",
+			"notes": [
+				"#trip:weekly"
+			],
+			"posted": "2020/02/15",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "120.50 CAD",
+					"balance_asserted": false,
+					"notes": [
+						"#cat:food"
+					],
+					"quantity": "120.50 CAD",
+					"tags": {
+						"cat": "food"
+					}
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "879.50 CAD",
+					"balance_asserted": false,
+					"quantity": "-120.50 CAD"
+				}
+			],
+			"tags": {
+				"trip": "weekly"
+			}
+		}
+	]
+}

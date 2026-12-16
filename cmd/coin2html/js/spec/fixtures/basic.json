@@ -1,0 +1,276 @@
+{
+	"commodities": {
+		"CAD": {
+			"decimals": 2,
+			"id": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:1",
+			"name": "Canadian Dollar"
+		}
+	},
+	"prices": [],
+	"accounts": {
+		"Assets": {
+			"commodity": "CAD",
+			"fullName": "Assets",
+			"name": "Assets",
+			"parent": "Root"
+		},
+		"Assets:Bank": {
+			"commodity": "CAD",
+			"fullName": "Assets:Bank",
+			"name": "Bank",
+			"parent": "Assets"
+		},
+		"Assets:Bank:Checking": {
+			"commodity": "CAD",
+			"description": "Main checking",
+			"fullName": "Assets:Bank:Checking",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:6",
+			"name": "Checking",
+			"parent": "Assets:Bank"
+		},
+		"Assets:Bank:Old": {
+			"closed": "2020/02/01",
+			"commodity": "CAD",
+			"fullName": "Assets:Bank:Old",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:9",
+			"name": "Old",
+			"parent": "Assets:Bank"
+		},
+		"Assets:Bank:Savings": {
+			"commodity": "CAD",
+			"fullName": "Assets:Bank:Savings",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:8",
+			"name": "Savings",
+			"parent": "Assets:Bank"
+		},
+		"Expenses": {
+			"commodity": "CAD",
+			"fullName": "Expenses",
+			"name": "Expenses",
+			"parent": "Root"
+		},
+		"Expenses:Food": {
+			"commodity": "CAD",
+			"fullName": "Expenses:Food",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:11",
+			"name": "Food",
+			"parent": "Expenses"
+		},
+		"Expenses:Rent": {
+			"commodity": "CAD",
+			"fullName": "Expenses:Rent",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:12",
+			"name": "Rent",
+			"parent": "Expenses"
+		},
+		"Income": {
+			"commodity": "CAD",
+			"fullName": "Income",
+			"name": "Income",
+			"parent": "Root"
+		},
+		"Income:Salary": {
+			"commodity": "CAD",
+			"fullName": "Income:Salary",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:13",
+			"name": "Salary",
+			"parent": "Income"
+		},
+		"Root": {
+			"commodity": "CAD",
+			"fullName": "Root",
+			"name": "Root"
+		},
+		"Unbalanced": {
+			"commodity": "CAD",
+			"fullName": "Unbalanced",
+			"name": "Unbalanced",
+			"parent": "Root"
+		}
+	},
+	"transactions": [
+		{
+			"description": "Opening",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:15",
+			"notes": [
+				"#init"
+			],
+			"posted": "2020/01/05",
+			"postings": [
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1000.00 CAD",
+					"balance_asserted": true,
+					"quantity": "1000.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Old",
+					"balance": "200.00 CAD",
+					"balance_asserted": false,
+					"quantity": "200.00 CAD"
+				},
+				{
+					"account": "Income:Salary",
+					"balance": "-1200.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-1200.00 CAD"
+				}
+			],
+			"tags": {
+				"init": ""
+			}
+		},
+		{
+			"description": "Groceries",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:20",
+			"notes": [
+				"#cat:food"
+			],
+			"posted": "2020/01/15",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "150.00 CAD",
+					"balance_asserted": false,
+					"quantity": "150.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "850.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-150.00 CAD"
+				}
+			],
+			"tags": {
+				"cat": "food"
+			}
+		},
+		{
+			"description": "Close Old Account",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:24",
+			"posted": "2020/01/25",
+			"postings": [
+				{
+					"account": "Assets:Bank:Savings",
+					"balance": "200.00 CAD",
+					"balance_asserted": false,
+					"quantity": "200.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Old",
+					"balance": "0.00 CAD",
+					"balance_asserted": true,
+					"quantity": "-200.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Feb Rent",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:28",
+			"posted": "2020/02/01",
+			"postings": [
+				{
+					"account": "Expenses:Rent",
+					"balance": "500.00 CAD",
+					"balance_asserted": false,
+					"quantity": "500.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "350.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-500.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Groceries",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:32",
+			"notes": [
+				"#cat:food"
+			],
+			"posted": "2020/02/15",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "250.00 CAD",
+					"balance_asserted": false,
+					"quantity": "100.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "250.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-100.00 CAD"
+				}
+			],
+			"tags": {
+				"cat": "food"
+			}
+		},
+		{
+			"description": "Mar Salary",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:36",
+			"posted": "2020/03/01",
+			"postings": [
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "2250.00 CAD",
+					"balance_asserted": false,
+					"quantity": "2000.00 CAD"
+				},
+				{
+					"account": "Income:Salary",
+					"balance": "-3200.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-2000.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Mar Rent",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:40",
+			"posted": "2020/03/10",
+			"postings": [
+				{
+					"account": "Expenses:Rent",
+					"balance": "1000.00 CAD",
+					"balance_asserted": false,
+					"quantity": "500.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1750.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-500.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Groceries",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:44",
+			"notes": [
+				"#cat:food"
+			],
+			"posted": "2020/03/20",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "500.00 CAD",
+					"balance_asserted": false,
+					"quantity": "250.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1500.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-250.00 CAD"
+				}
+			],
+			"tags": {
+				"cat": "food"
+			}
+		}
+	]
+}
