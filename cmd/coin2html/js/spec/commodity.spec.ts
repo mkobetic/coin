@@ -2,36 +2,67 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import {
   Amount,
+  amount,
   Commodities,
-  type Commodity,
+  Commodity,
   commodity,
   composeConversions,
+  loadCommodities,
+  loadPrices,
   newConversion,
   Price,
+  price,
   resetCommodities,
 } from "../src/commodity";
 import { dateToString, parseDate } from "../src/utils";
 import { setupCommodities } from "./setup";
 
-setupCommodities();
+function setupExtendedCommodities() {
+  resetCommodities();
+  setupCommodities();
+  Commodities.JPY = new Commodity("JPY", "Japanese Yen", 0, "");
+  Commodities.SHRS = new Commodity("SHRS", "Shares", 4, "");
+}
+
+setupExtendedCommodities();
 
 describe("amount", () => {
-  const CAD = commodity`CAD`;
-  const toStringCases: [number, string][] = [
-    [0, "0.00 CAD"],
-    [1, "0.01 CAD"],
-    [-1, "-0.01 CAD"],
-    [200, "2.00 CAD"],
-    [-50, "-0.50 CAD"],
-    [123456789, "1,234,567.89 CAD"],
-    [-12345678, "-123,456.78 CAD"],
+  beforeEach(() => {
+    setupExtendedCommodities();
+  });
+
+  const toStringCases: [number, string, string][] = [
+    [0, "CAD", "0.00 CAD"],
+    [1, "CAD", "0.01 CAD"],
+    [-1, "CAD", "-0.01 CAD"],
+    [200, "CAD", "2.00 CAD"],
+    [-50, "CAD", "-0.50 CAD"],
+    [123456789, "CAD", "1,234,567.89 CAD"],
+    [-12345678, "CAD", "-123,456.78 CAD"],
+    [0, "JPY", "0 JPY"],
+    [1000, "JPY", "1,000 JPY"],
+    [-1234567, "JPY", "-1,234,567 JPY"],
+    [1, "SHRS", "0.0001 SHRS"],
+    [-5, "SHRS", "-0.0005 SHRS"],
+    [1000, "SHRS", "0.1000 SHRS"],
   ];
-  for (const [idx, [i, expected]] of toStringCases.entries()) {
-    it(`${idx}: toString ${i}`, () => {
-      const amt = new Amount(i, CAD);
+  for (const [idx, [i, cid, expected]] of toStringCases.entries()) {
+    it(`${idx}: toString ${i} ${cid}`, () => {
+      const amt = new Amount(i, Commodities[cid]);
       assert.equal(amt.toString(), expected);
     });
   }
+
+  it("formats without thousands separators when requested", () => {
+    assert.equal(
+      new Amount(123456789, Commodities.CAD).toString(false),
+      "1234567.89 CAD",
+    );
+    assert.equal(
+      new Amount(1234567, Commodities.JPY).toString(false),
+      "1234567 JPY",
+    );
+  });
 
   const parseCases: [string, string][] = [
     ["25.00 CAD", "25.00 CAD"],
@@ -42,12 +73,53 @@ describe("amount", () => {
     ["-0.02834 CAD", "-0.02 CAD"],
     ["25.0330 CAD", "25.03 CAD"],
     ["25,033.5 CAD", "25,033.50 CAD"],
+    ["1,234,567.89 CAD", "1,234,567.89 CAD"],
+    ["1,000 JPY", "1,000 JPY"],
+    ["-1,234,567 JPY", "-1,234,567 JPY"],
   ];
   for (const [idx, [input, expected]] of parseCases.entries()) {
     it(`${idx}: parse ${input}`, () => {
       assert.equal(Amount.parse(input).toString(), expected);
     });
   }
+
+  it("rejects invalid amount strings and templates", () => {
+    assert.throws(() => Amount.parse("100"), /Invalid amount/);
+    assert.throws(() => Amount.parse("10 20 CAD"), /Invalid amount/);
+    assert.throws(() => Amount.parse("abc CAD"), /Invalid amount/);
+    assert.throws(() => Amount.parse("10.00 XYZ"), /unknown commodity XYZ/);
+    assert.equal(amount`10.50 CAD`.toString(), "10.50 CAD");
+    assert.throws(
+      () => amount(["10 ", " CAD"] as unknown as TemplateStringsArray),
+      /invalid amount template/,
+    );
+  });
+
+  it("converts toNumber, compares signed/absolute, and reports sign/isZero", () => {
+    assert.equal(Amount.parse("12.34 CAD").toNumber(), 12.34);
+    assert.equal(Amount.parse("-0.05 CAD").toNumber(), -0.05);
+    assert.equal(Amount.parse("0 CAD").toNumber(), 0);
+    assert.equal(Amount.parse("1,500 JPY").toNumber(), 1500);
+    assert.equal(Amount.parse("1.2500 SHRS").toNumber(), 1.25);
+
+    const neg = Amount.parse("-5.00 CAD");
+    const pos = Amount.parse("3.00 CAD");
+    const zero = Amount.parse("0.00 CAD");
+    assert.ok(neg.cmp(pos) < 0);
+    assert.ok(pos.cmp(neg) > 0);
+    assert.equal(pos.cmp(Amount.parse("3.00 CAD")), 0);
+    assert.ok(neg.cmp(pos, true) > 0);
+    assert.throws(
+      () => pos.cmp(Amount.parse("3.00 USD")),
+      /comparing different commodities/,
+    );
+
+    assert.equal(neg.sign, -1);
+    assert.equal(zero.sign, 0);
+    assert.equal(pos.sign, 1);
+    assert.equal(zero.isZero, true);
+    assert.equal(pos.isZero, false);
+  });
 
   const reciprocalCases: [string, number, number][] = [
     ["4 CAD", 4, 2500],
@@ -62,7 +134,45 @@ describe("amount", () => {
   }
 });
 
+describe("commodity lookup and templates", () => {
+  beforeEach(() => {
+    setupExtendedCommodities();
+  });
+
+  it("finds known commodities and rejects unknown or interpolated templates", () => {
+    assert.equal(commodity`CAD`, Commodities.CAD);
+    assert.throws(() => Commodity.find("NOPE"), /unknown commodity NOPE/);
+    assert.throws(
+      () => commodity(["C", "D"] as unknown as TemplateStringsArray),
+      /invalid commodity template/,
+    );
+  });
+
+  it("loads commodities and prices from plain objects and rejects mismatched prices", () => {
+    resetCommodities();
+    loadCommodities({
+      CAD: { id: "CAD", name: "Canadian Dollar", decimals: 2 },
+      USD: { id: "USD", name: "US Dollar", decimals: 2 },
+    });
+    loadPrices([{ commodity: "USD", time: "2020/01/01", value: "1.30 CAD" }]);
+    assert.equal(Commodities.USD.prices.length, 1);
+    assert.equal(Commodities.CAD.prices.length, 1);
+
+    assert.throws(
+      () =>
+        loadPrices([
+          { commodity: "USD", time: "2020/01/01", value: "1.300 CAD" },
+        ]),
+      /doesn't match imported/,
+    );
+  });
+});
+
 describe("price", () => {
+  beforeEach(() => {
+    setupExtendedCommodities();
+  });
+
   const toStringCases = [
     "CAD: 0.75 USD @ 2000-01-01",
     "USD: 1.33 CAD @ 2000-01-01",
@@ -70,8 +180,8 @@ describe("price", () => {
   ];
   for (const input of toStringCases) {
     it(`toString ${input}`, () => {
-      const price = Price.parse(input);
-      assert.equal(price.toString(), input);
+      const p = Price.parse(input);
+      assert.equal(p.toString(), input);
     });
   }
 
@@ -81,17 +191,38 @@ describe("price", () => {
   ];
   for (const [input, expected] of reverseCases) {
     it(`reverse ${input}`, () => {
-      const price = Price.parse(input);
-      const reversed = price.reverse().toString().split("@")[0].trim();
+      const p = Price.parse(input);
+      const reversed = p.reverse().toString().split("@")[0].trim();
       assert.equal(reversed, expected);
     });
   }
+
+  it("parses via price template and rejects malformed prices", () => {
+    assert.equal(
+      price`USD: 1.33 CAD @ 2020-01-01`.toString(),
+      "USD: 1.33 CAD @ 2020-01-01",
+    );
+    assert.throws(() => Price.parse("USD 1.33 CAD"), /Invalid price/);
+    assert.throws(
+      () => price(["USD: ", " CAD"] as unknown as TemplateStringsArray),
+      /invalid price template/,
+    );
+  });
 });
 
 describe("conversions", () => {
-  it("composition", () => {
+  beforeEach(() => {
+    setupExtendedCommodities();
+  });
+
+  it("composition and error guards", () => {
     const day = parseDate("2000-01-01");
     const dayString = dateToString(day);
+    assert.throws(
+      () => newConversion([]),
+      /cannot create conversion from empty price list/,
+    );
+
     const cu = newConversion([Price.parse(`CAD: 0.75 USD @ ${dayString}`)]);
     const ue = newConversion([Price.parse(`USD: 0.90 EUR @ ${dayString}`)]);
     const ce = composeConversions(cu, ue);
@@ -100,16 +231,61 @@ describe("conversions", () => {
     assert.throws(() => composeConversions(ue, cu));
 
     const ez = newConversion([Price.parse(`EUR: 25.00 CZK @ ${dayString}`)]);
+    // left-associative composition with multi-step first argument must throw
+    assert.throws(
+      () => composeConversions(ce, ez),
+      /cannot compose conversions/,
+    );
+
     const cz = composeConversions(cu, composeConversions(ue, ez));
     assert.equal(cz.direction, "CAD => USD => EUR => CZK");
     assert.equal(cz(day).toString(), "CAD: 16.88 CZK @ 2000-01-01");
   });
 
+  it("handles same-week prices, clamping, and unsorted commodity prices", () => {
+    // Two prices within the same week (no weekly boundary between them)
+    const sameWeek = newConversion([
+      Price.parse("USD: 1.30 CAD @ 2020-01-06"),
+      Price.parse("USD: 1.35 CAD @ 2020-01-08"),
+    ]);
+    assert.equal(
+      sameWeek(parseDate("2020-01-08")).value.toString(),
+      "1.30 CAD",
+    );
+
+    // Out-of-order prices are sorted by Commodity.conversions and clamped outside range
+    const USD = Commodities.USD;
+    USD.prices.push(
+      Price.parse("USD: 1.50 CAD @ 2020-03-01"),
+      Price.parse("USD: 1.20 CAD @ 2020-01-01"),
+      Price.parse("USD: 1.20 CAD @ 2020-01-20"),
+    );
+    const conv = USD.conversions.get(Commodities.CAD);
+    assert.ok(conv);
+    assert.equal(conv(parseDate("2019-06-01")).value.toString(), "1.20 CAD");
+    assert.equal(conv(parseDate("2020-06-01")).value.toString(), "1.50 CAD");
+  });
+
+  it("short-circuits same-commodity and zero conversions, and throws when disconnected", () => {
+    const day = parseDate("2020-01-01");
+    const amt = Amount.parse("10.00 CAD");
+    assert.equal(Commodities.CAD.convert(amt, day), amt);
+
+    // Zero converts across disconnected commodities without needing a price path
+    const zeroJpy = Amount.parse("0 JPY");
+    assert.equal(Commodities.CAD.convert(zeroJpy, day).toString(), "0.00 CAD");
+
+    // Non-zero throws when disconnected
+    assert.throws(
+      () => Commodities.CAD.convert(Amount.parse("100 JPY"), day),
+      /Cannot convert 100 JPY to CAD/,
+    );
+  });
+
   describe("amount conversions", () => {
     const day = parseDate("2000-01-01");
     function setupPriceGraph() {
-      resetCommodities();
-      setupCommodities();
+      setupExtendedCommodities();
       const { CAD, USD, EUR, CZK } = Commodities;
       for (const [com, val, com2] of [
         [CAD, 75, USD],
