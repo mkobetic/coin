@@ -68,7 +68,7 @@ func AccountFrom(a *Account) *coin.Account {
 	if a.Name == "Root Account" {
 		name = "Root"
 	} else {
-		name = strings.Replace(a.Name, " ", "", -1)
+		name = strings.ReplaceAll(a.Name, " ", "")
 	}
 	return &coin.Account{
 		Name:        name,

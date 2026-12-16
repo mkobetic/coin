@@ -44,11 +44,12 @@ func (i *Include) Location() string {
 // Finally the path is passed to filepath.Glob to expand wildcards.
 func (i *Include) Files() ([]string, error) {
 	var resolved string
-	if i.Path[0] == '/' {
+	switch i.Path[0] {
+	case '/':
 		resolved = "." + i.Path
-	} else if i.Path[0] == '$' {
+	case '$':
 		resolved = i.Path
-	} else {
+	default:
 		resolved = filepath.Join(filepath.Dir(i.file), i.Path)
 	}
 	resolved = os.ExpandEnv(resolved)

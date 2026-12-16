@@ -73,9 +73,9 @@ func (cmd *cmdStats) execute(f io.Writer) {
 					"BAD CONVERSION: %s %a %s => %a %s : %s\n",
 					t.Posted.Format(coin.DateFormat),
 					p1.Quantity,
-					p1.Quantity.Commodity.Id,
+					p1.Quantity.Id,
 					p2.Quantity,
-					p2.Quantity.Commodity.Id,
+					p2.Quantity.Id,
 					t.Location(),
 				)
 			}

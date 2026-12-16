@@ -41,22 +41,22 @@ func (a *Amount) Copy() *Amount {
 
 func (a *Amount) String() string {
 	val := new(big.Rat)
-	val.SetFrac(a.Int, bigPow10(a.Commodity.Decimals))
-	return val.FloatString(a.Commodity.Decimals)
+	val.SetFrac(a.Int, bigPow10(a.Decimals))
+	return val.FloatString(a.Decimals)
 }
 
 // Format implements fmt.Formatter
 func (a *Amount) Format(f fmt.State, c rune) {
 	if f.Flag('#') {
-		fmt.Fprintf(f, "%d/(10^%d) %s", a.Int, a.Decimals, a.Commodity.Id)
+		fmt.Fprintf(f, "%d/(10^%d) %s", a.Int, a.Decimals, a.Id)
 		return
 	}
 	p, ok := f.Precision()
 	if !ok {
-		p = a.Commodity.Decimals
+		p = a.Decimals
 	}
 	val := new(big.Rat)
-	val.SetFrac(a.Int, bigPow10(a.Commodity.Decimals))
+	val.SetFrac(a.Int, bigPow10(a.Decimals))
 	str := val.FloatString(p)
 	if c == 'd' {
 		str = addThousandSep(str, p)
@@ -123,7 +123,7 @@ func (b *Amount) adjustedTo(a *Amount) *big.Int {
 
 func (a *Amount) AddIn(b *Amount) (err error) {
 	if a.Commodity != b.Commodity {
-		b, err = a.Commodity.Convert(b, b.Commodity)
+		b, err = a.Convert(b, b.Commodity)
 		if err != nil {
 			return err
 		}
@@ -230,12 +230,12 @@ func (a *Amount) width(decimals int, thousandSep bool) int {
 	if decimals > 0 {
 		w++ // decimal point
 	}
-	if a.Int.Sign() < 0 {
+	if a.Sign() < 0 {
 		w++ // minus sign
 	}
 	return w
 }
 
 func (a *Amount) MarshalJSON() ([]byte, error) {
-	return json.Marshal(fmt.Sprintf("%.*f %s", a.Commodity.Decimals, a, a.Commodity.Id))
+	return json.Marshal(fmt.Sprintf("%.*f %s", a.Decimals, a, a.Id))
 }

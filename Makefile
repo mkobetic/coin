@@ -80,7 +80,7 @@ setup-ts:
 	npm --prefix cmd/coin2html/js install
 
 setup: setup-ts
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 
 
 dist-linux-arm64: BUILD := GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o dist/coin-linux-arm64/

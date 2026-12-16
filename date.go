@@ -72,7 +72,7 @@ func MustParseDate(s string) time.Time {
 
 func parseDate(match map[string]string, idx int) (t time.Time, err error) {
 	if idx > 0 {
-		return t, fmt.Errorf("multiple date fields not implemented!")
+		return t, fmt.Errorf("multiple date fields not implemented")
 	}
 	// Set date to today
 	y, m, d := Year, int(Month), Day
