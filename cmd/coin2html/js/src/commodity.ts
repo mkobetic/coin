@@ -1,6 +1,6 @@
 import { scaleTime } from "d3-scale";
 import { timeWeek } from "d3-time";
-import { dateToString, last } from "./utils";
+import { dateToString } from "./utils";
 
 // Commodity, Amount and Price
 
@@ -18,7 +18,7 @@ export function newConversion(knownPrices: Price[]): Conversion {
   if (knownPrices.length == 0)
     throw new Error("cannot create conversion from empty price list");
   const from = knownPrices[0].date;
-  const to = last(knownPrices)!.date;
+  const to = knownPrices[knownPrices.length - 1].date;
   const dates = timeWeek.range(from, to);
   const params = {
     from: knownPrices[0].commodity,
@@ -28,7 +28,7 @@ export function newConversion(knownPrices: Price[]): Conversion {
     steps: 1,
   };
   if (dates.length == 0) {
-    return Object.assign((d: Date) => knownPrices[0], params);
+    return Object.assign(() => knownPrices[0], params);
   }
   // scale from dates to the index of the week in the date range
   const scale = scaleTime([from, to], [0, dates.length - 1]).clamp(true);
@@ -67,7 +67,7 @@ export function composeConversions(
     {
       from: conversion.from,
       to: conversion2.to,
-      direction: conversion.from.toString() + " => " + conversion2.direction,
+      direction: `${conversion.from.toString()} => ${conversion2.direction}`,
       conversion,
       conversion2,
       steps: conversion.steps + conversion2.steps,
@@ -121,7 +121,9 @@ export class Commodity {
       visited: Set<Commodity>, // visited commodities
     ): Conversion[] | undefined {
       while (queue.length > 0) {
-        const [commodity, path] = queue.shift()!;
+        const next = queue.shift();
+        if (!next) break;
+        const [commodity, path] = next;
         const conversion = commodity.conversions.get(to);
         // cannot use multi-step conversions in the search because that won't yield shortest path
         if (conversion && conversion.steps == 1) return [conversion, ...path];
@@ -138,7 +140,7 @@ export class Commodity {
     if (path.length == 1) return path[0];
     return path.slice(1).reduce((previous, conversion) => {
       const composed = composeConversions(conversion, previous);
-      composed.from._conversions!.set(composed.to, composed);
+      composed.from.conversions.set(composed.to, composed);
       return composed;
     }, path[0]);
   }
@@ -176,7 +178,7 @@ export class Amount {
   static parse(input: string): Amount {
     const parts = input.split(" ");
     if (parts.length != 2) {
-      throw new Error("Invalid amount: " + input);
+      throw new Error(`Invalid amount: ${input}`);
     }
     const commodity = Commodity.find(parts[1]);
 
@@ -191,7 +193,7 @@ export class Amount {
       // drop thousands separators if present
       int = int.replace(",", "") + dec;
     }
-    const value = parseInt(int);
+    const value = parseInt(int, 10);
     return new Amount(value, commodity);
   }
   toString(thousandsSeparator = true): string {
@@ -206,10 +208,10 @@ export class Amount {
         "." +
         str.slice(-this.commodity.decimals);
       if (str[0] == ".") {
-        str = "0" + str;
+        str = `0${str}`;
       }
     }
-    return (this.value < 0 ? "-" : "") + str + " " + this.commodity.id;
+    return `${this.value < 0 ? "-" : ""}${str} ${this.commodity.id}`;
   }
   toNumber() {
     return this.value / 10 ** this.commodity.decimals;
@@ -265,7 +267,7 @@ export class Price {
   static parse(input: string): Price {
     const parts = input.split(":");
     if (parts.length != 2) {
-      throw new Error("Invalid price: " + input);
+      throw new Error(`Invalid price: ${input}`);
     }
     const commodity = Commodity.find(parts[0].trim());
     const [value, dateString] = parts[1].split("@");
@@ -294,7 +296,7 @@ export class Price {
     );
   }
   get direction() {
-    return this.commodity.toString() + " => " + this.value.commodity.toString();
+    return `${this.commodity.toString()} => ${this.value.commodity.toString()}`;
   }
 }
 

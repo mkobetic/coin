@@ -34,6 +34,6 @@ export function viewBalances(options?: {
       [account.relativeName(b.account), "account"],
     ])
     .join("td")
-    .classed("amount", ([v, c]) => c == "amount")
-    .text(([v, c]) => v.toString());
+    .classed("amount", ([, c]) => c == "amount")
+    .text(([v]) => v.toString());
 }

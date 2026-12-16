@@ -104,7 +104,7 @@ export function addIncludeSubAccountsInput(containerSelector: string) {
     .text("SubAccounts");
   container
     .append("input")
-    .on("change", (e, d) => {
+    .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
       State.View.ShowSubAccounts = input.checked;
       updateView();
@@ -119,7 +119,7 @@ export function addIncludeNotesInput(containerSelector: string) {
   container.append("label").property("for", "includeNotes").text("Show Notes");
   container
     .append("input")
-    .on("change", (e, d) => {
+    .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
       State.View.ShowNotes = input.checked;
       updateView();
@@ -137,7 +137,7 @@ export function addShowLocationInput(containerSelector: string) {
     .text("Show Location");
   container
     .append("input")
-    .on("change", (e, d) => {
+    .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
       State.View.ShowLocation = input.checked;
       updateView();
@@ -155,9 +155,9 @@ export function addSubAccountMaxInput(containerSelector: string) {
     .text("SubAccount Max");
   container
     .append("input")
-    .on("change", (e, d) => {
+    .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.AggregatedSubAccountMax = parseInt(input.value);
+      State.View.AggregatedSubAccountMax = parseInt(input.value, 10);
       updateView();
     })
     .attr("id", "subAccountMax")
@@ -170,9 +170,9 @@ export function addBalanceDepthInput(containerSelector: string) {
   container.append("label").property("for", "balanceDepth").text("Depth");
   container
     .append("input")
-    .on("change", (e, d) => {
+    .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.BalanceDepth = parseInt(input.value);
+      State.View.BalanceDepth = parseInt(input.value, 10);
       updateView();
     })
     .attr("id", "balanceDepth")
@@ -191,7 +191,7 @@ export function addAggregateInput(
   const container = select(containerSelector);
   container.append("label").property("for", "aggregate").text("Aggregate");
   const aggregate = container.append("select").attr("id", "aggregate");
-  aggregate.on("change", (e, d) => {
+  aggregate.on("change", (e) => {
     const select = e.currentTarget as HTMLSelectElement;
     const selected = select.options[select.selectedIndex].value;
     State.View.Aggregate = selected as keyof typeof Aggregation;
@@ -217,7 +217,7 @@ export function addAggregateInput(
 export function addAggregationStyleInput(containerSelector: string) {
   const container = select(containerSelector);
   const aggregate = container.append("select").attr("id", "aggregationStyle");
-  aggregate.on("change", (e, d) => {
+  aggregate.on("change", (e) => {
     const select = e.currentTarget as HTMLSelectElement;
     const selected = select.options[select.selectedIndex].value;
     State.View.AggregationStyle = selected as AggregationStyle;
@@ -246,7 +246,7 @@ export function addExcludedSubAccountsSpan(
     .selectAll("span")
     .data(State.View.ExcludeSubAccounts)
     .join("span")
-    .on("click", (e, d) => {
+    .on("click", (_, d) => {
       var i = State.View.ExcludeSubAccounts.indexOf(d);
       State.View.ExcludeSubAccounts.splice(i, 1);
       updateView();
@@ -304,7 +304,7 @@ export function updateAccount() {
   spans
     .append("a")
     .text((acc: Account) => acc.name)
-    .on("click", (e: Event, acc: Account) => {
+    .on("click", (_: Event, acc: Account) => {
       State.SelectedAccount = acc;
       if (acc.isParentOf(State.AccountListRoot)) updateAccounts();
       else updateAccount();

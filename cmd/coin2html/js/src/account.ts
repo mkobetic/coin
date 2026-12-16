@@ -118,7 +118,7 @@ export class Account {
   isClosed(date: Date): boolean {
     return (
       (this.closed && this.closed <= date) ||
-      (this.parent && this.parent.isClosed(date)) ||
+      this.parent?.isClosed(date) ||
       false
     );
   }
@@ -149,12 +149,10 @@ export class Posting {
     account.postings.push(this);
   }
   toString(): string {
-    return (
-      this.account.fullName +
-      " " +
-      this.quantity.toString() +
-      (this.balance_asserted ? " = " + this.balance.toString() : "")
-    );
+    const asserted = this.balance_asserted
+      ? ` = ${this.balance.toString()}`
+      : "";
+    return `${this.account.fullName} ${this.quantity.toString()}${asserted}`;
   }
 }
 
@@ -168,7 +166,7 @@ export class Transaction {
     readonly location?: string,
   ) {}
   toString(): string {
-    return dateToString(this.posted) + " " + this.description;
+    return `${dateToString(this.posted)} ${this.description}`;
   }
   // return the other posting in this transaction
   // less clear in multi-posting transactions
@@ -253,11 +251,11 @@ export function loadTransactions(source: string) {
     for (const impPosting of impTransaction.postings) {
       const account = Accounts[impPosting.account];
       if (!account) {
-        throw new Error("Unknown account: " + impPosting.account);
+        throw new Error(`Unknown account: ${impPosting.account}`);
       }
       const quantity = Amount.parse(impPosting.quantity);
       const balance = Amount.parse(impPosting.balance);
-      const posting = new Posting(
+      new Posting(
         transaction,
         account,
         quantity,

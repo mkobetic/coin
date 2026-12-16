@@ -7,7 +7,6 @@ import {
   dateToString,
   groupBy,
   groupByWithSubAccounts,
-  last,
   type PostingGroup,
   shortenAccountName,
   trimToDateRange,
@@ -107,9 +106,9 @@ function viewRegisterAggregated(
       return row;
     })
     .join("td")
-    .classed("amount", ([g, v, c]) => c == "amount")
-    .text(([g, v, c]) => v(g))
-    .on("click", (e, [g, v, c]) => showDetails(g));
+    .classed("amount", ([, , c]) => c == "amount")
+    .text(([g, v]) => v(g))
+    .on("click", (_, [g]) => showDetails(g));
 }
 
 function viewRegisterAggregatedWithSubAccounts(
@@ -159,11 +158,11 @@ function viewRegisterAggregatedWithSubAccounts(
     .attr("id", "register");
   const header = table.append("thead").append("tr");
   const maxLabelLength = Math.round(150 / State.View.AggregatedSubAccountMax);
-  const accounts = header
+  header
     .selectAll("th")
     .data(groups.map((g) => g.account))
     .join("th")
-    .on("click", (e, d) => {
+    .on("click", (_, d) => {
       if (!d) return;
       State.View.ExcludeSubAccounts.push(d);
       updateView();
@@ -182,7 +181,7 @@ function viewRegisterAggregatedWithSubAccounts(
     .classed("even", (_, i) => i % 2 == 0)
     .selectAll("td")
     .data((row) => {
-      const total = last(row)!;
+      const total = row[row.length - 1];
       const columns: [PostingGroup, (g: PostingGroup) => string, string][] =
         row.map((g) => [g, (g) => balanceOrSum(g).toString(), "amount"]);
       // prepend date
@@ -193,9 +192,9 @@ function viewRegisterAggregatedWithSubAccounts(
       return columns;
     })
     .join("td")
-    .classed("amount", ([g, v, c]) => c == "amount")
-    .text(([g, v, c]) => v(g))
-    .on("click", (e, [g, v, c]) => showDetails(g, true));
+    .classed("amount", ([, , c]) => c == "amount")
+    .text(([g, v]) => v(g))
+    .on("click", (_, [g]) => showDetails(g, true));
 }
 
 function viewRegisterFull(
@@ -266,15 +265,15 @@ export function renderPostings(
       return values;
     })
     .join("td")
-    .classed("amount", ([v, c]) => c == "amount")
+    .classed("amount", ([, c]) => c == "amount")
     .attr("rowspan", (_, i) => (i == 0 && options.showNotes ? 2 : null))
-    .text(([v, c]) => v.toString());
+    .text(([v]) => v.toString());
   if (options.showNotes) {
     rows
       .append("tr")
       .classed("even", (_, i) => i % 2 == 0)
       .selectAll("td")
-      .data((p, i) => [p.transaction.notes])
+      .data((p) => [p.transaction.notes])
       .join("td")
       .attr("colspan", 5)
       .text((notes) => (notes ? notes.join("; ") : ""));
@@ -282,8 +281,8 @@ export function renderPostings(
     // the index is set on the Postings with the data rows above
     table
       .select("tbody")
-      .selectAll("tr")
-      .sort((a: any, b: any) => a.index - b.index);
+      .selectAll<HTMLTableRowElement, Posting>("tr")
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   }
 }
 
@@ -349,15 +348,15 @@ export function renderPostingsWithSubAccounts(
       return values;
     })
     .join("td")
-    .classed("amount", ([v, c]) => c == "amount")
+    .classed("amount", ([, c]) => c == "amount")
     .attr("rowspan", (_, i) => (i == 0 && options.showNotes ? 2 : null))
-    .text(([v, c]) => v.toString());
+    .text(([v]) => v.toString());
   if (options.showNotes) {
     rows
       .append("tr")
       .classed("even", (_, i) => i % 2 == 0)
       .selectAll("td")
-      .data((p, i) => [p.transaction.notes])
+      .data((p) => [p.transaction.notes])
       .join("td")
       .attr("colspan", 5)
       .text((notes) => (notes ? notes.join("; ") : ""));
@@ -365,7 +364,7 @@ export function renderPostingsWithSubAccounts(
     // the index is set on the Postings with the data rows above
     table
       .select("tbody")
-      .selectAll("tr")
-      .sort((a: any, b: any) => a.index - b.index);
+      .selectAll<HTMLTableRowElement, Posting>("tr")
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   }
 }
