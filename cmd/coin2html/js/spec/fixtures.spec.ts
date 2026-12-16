@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { type Account, Accounts } from "../src/account";
 import { Amount, Commodity } from "../src/commodity";
+import { parseDate } from "../src/utils";
 import { Aggregation, State } from "../src/views";
 import { FIXTURES_DIR, loadFixture } from "./setup";
 
@@ -87,7 +88,7 @@ function runCommand(cmdLine: string): string {
         else throw new Error(`Unknown balances flag: ${flag}`);
       }
       const [dateStr, acctName] = args;
-      const date = new Date(dateStr);
+      const date = parseDate(dateStr);
       State.ShowClosedAccounts = showClosed;
       State.EndDate = date;
       const rows = mustAccount(acctName)
@@ -108,7 +109,7 @@ function runCommand(cmdLine: string): string {
       }
       const [endStr, acctName] = args;
       State.ShowClosedAccounts = showClosed;
-      State.EndDate = new Date(endStr);
+      State.EndDate = parseDate(endStr);
       return mustAccount(acctName)
         .allChildren()
         .map((a) => a.fullName)
@@ -117,8 +118,8 @@ function runCommand(cmdLine: string): string {
     case "postings": {
       const [fromStr, toStr, acctName] = args;
       State.ShowClosedAccounts = false;
-      const from = new Date(fromStr);
-      const to = new Date(toStr);
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
       State.StartDate = from;
       State.EndDate = to;
       const rows = mustAccount(acctName)
@@ -143,8 +144,8 @@ function runCommand(cmdLine: string): string {
       const key = intervalMap[periodStr];
       const interval = key ? Aggregation[key] : null;
       if (!interval) throw new Error(`Unknown period: ${periodStr}`);
-      const from = new Date(fromStr);
-      const to = new Date(toStr);
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
       State.ShowClosedAccounts = false;
       State.StartDate = from;
       State.EndDate = to;
@@ -167,7 +168,7 @@ function runCommand(cmdLine: string): string {
     }
     case "convert": {
       const [dateStr, amtStr, fromId, toId] = args;
-      const date = new Date(dateStr);
+      const date = parseDate(dateStr);
       const amt = Amount.parse(`${amtStr} ${fromId}`);
       const to = Commodity.find(toId);
       const conv = amt.commodity.findConversion(to);

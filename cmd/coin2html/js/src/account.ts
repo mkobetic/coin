@@ -13,6 +13,7 @@ import {
   type AccountPostingGroups,
   dateToString,
   groupBy,
+  parseDate,
   trimToDateRange,
 } from "./utils";
 import { State } from "./views";
@@ -39,9 +40,7 @@ export class Account {
   allChildren(exclude: Account[] = []): Account[] {
     return this.children.reduce(
       (total: Account[], acc: Account) =>
-        (State.ShowClosedAccounts ||
-          !acc.closed ||
-          acc.closed > State.EndDate) &&
+        (State.ShowClosedAccounts || !acc.isClosed(State.EndDate)) &&
         !exclude.includes(acc)
           ? total.concat([acc, ...acc.allChildren(exclude)])
           : total,
@@ -271,7 +270,7 @@ export function loadAccounts(source: string | importedAccounts) {
       impAccount.fullName,
       Commodity.find(impAccount.commodity),
       parent,
-      impAccount.closed ? new Date(impAccount.closed) : undefined,
+      impAccount.closed ? parseDate(impAccount.closed) : undefined,
       impAccount.location,
     );
     Accounts[account.fullName] = account;
@@ -288,7 +287,7 @@ export function loadTransactions(source: string | importedTransactions) {
       : source;
   if (!imported || imported.length === 0) return;
   for (const impTransaction of Object.values(imported)) {
-    const posted = new Date(impTransaction.posted);
+    const posted = parseDate(impTransaction.posted);
     if (posted < MinDate) MinDate = posted;
     if (MaxDate < posted) MaxDate = posted;
     const transaction = new Transaction(

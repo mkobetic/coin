@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && esbuild src/ui.ts --bundle --minify --format=iife --outfile=dist/app.js",
     "build:dev": "tsc --noEmit && esbuild src/ui.ts --bundle --sourcemap=inline --format=iife --outfile=dist/app.js",
     "test": "esbuild spec/*.spec.ts --bundle --platform=node --format=esm --sourcemap=inline --out-extension:.js=.mjs --outdir=dist/spec && node --enable-source-maps --test dist/spec/*.spec.mjs",
+    "test:coverage": "rm -rf dist/spec-cov && esbuild spec/*.spec.ts --bundle --splitting --tree-shaking=false --platform=node --format=esm --sourcemap=inline --out-extension:.js=.mjs --outdir=dist/spec-cov && node --enable-source-maps --experimental-test-coverage --test dist/spec-cov/*.spec.mjs",
     "lint": "biome check --error-on-warnings . && tsc --noEmit",
     "autolint": "biome check --write ."
   },

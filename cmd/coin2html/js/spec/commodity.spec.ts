@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { beforeEach, describe, it } from "node:test";
 import {
   Amount,
   Commodities,
@@ -8,7 +8,9 @@ import {
   composeConversions,
   newConversion,
   Price,
+  resetCommodities,
 } from "../src/commodity";
+import { dateToString, parseDate } from "../src/utils";
 import { setupCommodities } from "./setup";
 
 setupCommodities();
@@ -88,8 +90,8 @@ describe("price", () => {
 
 describe("conversions", () => {
   it("composition", () => {
-    const day = new Date("2000-01-01");
-    const dayString = day.toISOString().split("T")[0];
+    const day = parseDate("2000-01-01");
+    const dayString = dateToString(day);
     const cu = newConversion([Price.parse(`CAD: 0.75 USD @ ${dayString}`)]);
     const ue = newConversion([Price.parse(`USD: 0.90 EUR @ ${dayString}`)]);
     const ce = composeConversions(cu, ue);
@@ -104,67 +106,85 @@ describe("conversions", () => {
   });
 
   describe("amount conversions", () => {
-    const CAD = Commodities.CAD;
-    const USD = Commodities.USD;
-    const EUR = Commodities.EUR;
-    const CZK = Commodities.CZK;
-    const day = new Date("2000-01-01");
-    for (const [com, val, com2] of [
-      [CAD, 75, USD],
-      [USD, 90, EUR],
-      [EUR, 2500, CZK],
-      [CAD, 68, EUR],
-    ] as [Commodity, number, Commodity][]) {
-      const p = new Price(com, day, new Amount(val, com2), "");
-      com.prices.push(p);
-      com2.prices.push(p.reverse());
+    const day = parseDate("2000-01-01");
+    function setupPriceGraph() {
+      resetCommodities();
+      setupCommodities();
+      const { CAD, USD, EUR, CZK } = Commodities;
+      for (const [com, val, com2] of [
+        [CAD, 75, USD],
+        [USD, 90, EUR],
+        [EUR, 2500, CZK],
+        [CAD, 68, EUR],
+      ] as [Commodity, number, Commodity][]) {
+        const p = new Price(com, day, new Amount(val, com2), "");
+        com.prices.push(p);
+        com2.prices.push(p.reverse());
+      }
     }
 
-    const addInCases: [number, Commodity, number, Commodity, string][] = [
-      [350, CAD, 350, USD, "8.16 CAD"],
-      [350, USD, 350, CAD, "6.13 USD"],
-      [350, EUR, 350, USD, "6.65 EUR"],
-      [350, USD, 350, EUR, "7.39 USD"],
-      [350, EUR, 3500, CZK, "4.90 EUR"],
-      [3500, CZK, 350, EUR, "122.50 CZK"],
-      [350, CAD, 350, EUR, "8.65 CAD"],
-      [350, EUR, 350, CAD, "5.88 EUR"],
-      [3500, CZK, 350, CAD, "94.50 CZK"],
-      [3500, CZK, 350, USD, "113.75 CZK"],
-      [350, CAD, 3500, CZK, "5.60 CAD"],
-      [350, USD, 3500, CZK, "4.90 USD"],
+    beforeEach(() => {
+      setupPriceGraph();
+    });
+
+    const addInCases: [number, string, number, string, string][] = [
+      [350, "CAD", 350, "USD", "8.16 CAD"],
+      [350, "USD", 350, "CAD", "6.13 USD"],
+      [350, "EUR", 350, "USD", "6.65 EUR"],
+      [350, "USD", 350, "EUR", "7.39 USD"],
+      [350, "EUR", 3500, "CZK", "4.90 EUR"],
+      [3500, "CZK", 350, "EUR", "122.50 CZK"],
+      [350, "CAD", 350, "EUR", "8.65 CAD"],
+      [350, "EUR", 350, "CAD", "5.88 EUR"],
+      [3500, "CZK", 350, "CAD", "94.50 CZK"],
+      [3500, "CZK", 350, "USD", "113.75 CZK"],
+      [350, "CAD", 3500, "CZK", "5.60 CAD"],
+      [350, "USD", 3500, "CZK", "4.90 USD"],
     ];
     for (const [idx, [fv, fc, tv, tc, exp]] of addInCases.entries()) {
       it(`${idx}: ${fv} ${fc} + ${tv} ${tc}`, () => {
         assert.equal(
-          new Amount(fv, fc).addIn(new Amount(tv, tc), day).toString(),
+          new Amount(fv, Commodities[fc])
+            .addIn(new Amount(tv, Commodities[tc]), day)
+            .toString(),
           exp,
         );
       });
     }
 
-    const convertCases: [Commodity, Commodity, string][] = [
-      [CAD, CZK, "17.00 CZK"],
-      [USD, CZK, "22.50 CZK"],
-      [CZK, USD, "0.04 USD"],
-      [CZK, CAD, "0.06 CAD"],
+    const convertCases: [string, string, string][] = [
+      ["CAD", "CZK", "17.00 CZK"],
+      ["USD", "CZK", "22.50 CZK"],
+      ["CZK", "USD", "0.04 USD"],
+      ["CZK", "CAD", "0.06 CAD"],
     ];
     for (const [idx, [from, to, exp]] of convertCases.entries()) {
       it(`${idx}: ${from} -> ${to}`, () => {
-        assert.equal(to.convert(new Amount(100, from), day).toString(), exp);
+        assert.equal(
+          Commodities[to]
+            .convert(new Amount(100, Commodities[from]), day)
+            .toString(),
+          exp,
+        );
       });
     }
 
-    const conversionCases: [Commodity, string[]][] = [
-      [CAD, ["CAD => USD", "CAD => EUR", "CAD => EUR => CZK"]],
-      [USD, ["USD => CAD", "USD => EUR", "USD => EUR => CZK"]],
-      [EUR, ["EUR => USD", "EUR => CZK", "EUR => CAD"]],
-      [CZK, ["CZK => EUR", "CZK => EUR => CAD", "CZK => EUR => USD"]],
+    const conversionCases: [string, string[]][] = [
+      ["CAD", ["CAD => USD", "CAD => EUR", "CAD => EUR => CZK"]],
+      ["USD", ["USD => CAD", "USD => EUR", "USD => EUR => CZK"]],
+      ["EUR", ["EUR => USD", "EUR => CZK", "EUR => CAD"]],
+      ["CZK", ["CZK => EUR", "CZK => EUR => USD", "CZK => EUR => CAD"]],
     ];
     for (const [idx, [c, exp]] of conversionCases.entries()) {
       it(`${idx}: ${c} conversions`, () => {
+        // populate cached transitive conversions before inspecting
+        for (const [from, to] of convertCases) {
+          Commodities[to].convert(new Amount(100, Commodities[from]), day);
+        }
         assert.deepEqual(
-          [...c.conversions.values()].map((conv) => conv.direction),
+          [...Commodities[c].conversions.values()].map(
+            (conv) => conv.direction,
+          ),
           exp,
         );
       });

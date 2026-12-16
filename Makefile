@@ -78,6 +78,9 @@ lint-ts:
 cover: cmd/coin2html/js/dist/app.js
 	$(TEST) -cover $(GO_PKGS)
 
+cover-ts:
+	npm --prefix cmd/coin2html/js run test:coverage
+
 browse-coverage: cmd/coin2html/js/dist/app.js
 	$(TEST) -coverpkg=$(shell echo $(GO_PKGS) | tr ' ' ',') -coverprofile=/tmp/coverage.out $(GO_PKGS)
 	go tool cover -html=/tmp/coverage.out
@@ -119,4 +122,4 @@ dist: setup-ts
 dist-clean:
 	rm -rf dist/*
 
-.PHONY: build coin test test-fixtures test-go test-ts fixtures-ts fmt lint lint-ts cover browse-coverage dist dist-clean
+.PHONY: build coin test test-fixtures test-go test-ts fixtures-ts fmt lint lint-ts cover cover-ts browse-coverage dist dist-clean

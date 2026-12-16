@@ -150,7 +150,7 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("class", "legend")
     .attr("transform", `translate(${margin.left},0)`);
 
-  var w = x.range()[1] / labels.length;
+  var w = labels.length > 0 ? x.range()[1] / labels.length : 0;
 
   legend
     .append("rect")
