@@ -47,10 +47,10 @@ dfa: dfa.bash
 
 test: test-go test-fixtures test-ts
 
-cmd/coin2html/js/dist/body.html:
+cmd/coin2html/js/dist/app.js:
 	go generate ./cmd/coin2html
 
-test-go: cmd/coin2html/js/dist/body.html
+test-go: cmd/coin2html/js/dist/app.js
 	$(TEST) $(GO_PKGS)
 
 test-fixtures: export COIN_TESTS=./tests
@@ -66,10 +66,13 @@ fmt:
 lint:
 	golangci-lint run $(GO_PKGS)
 
-cover: cmd/coin2html/js/dist/body.html
+lint-ts:
+	npm --prefix cmd/coin2html/js run lint
+
+cover: cmd/coin2html/js/dist/app.js
 	$(TEST) -cover $(GO_PKGS)
 
-browse-coverage: cmd/coin2html/js/dist/body.html
+browse-coverage: cmd/coin2html/js/dist/app.js
 	$(TEST) -coverpkg=$(shell echo $(GO_PKGS) | tr ' ' ',') -coverprofile=/tmp/coverage.out $(GO_PKGS)
 	go tool cover -html=/tmp/coverage.out
 
@@ -110,4 +113,4 @@ dist: setup-ts
 dist-clean:
 	rm -rf dist/*
 
-.PHONY: build coin test test-fixtures test-go fmt lint cover browse-coverage dist dist-clean
+.PHONY: build coin test test-fixtures test-go test-ts fmt lint lint-ts cover browse-coverage dist dist-clean

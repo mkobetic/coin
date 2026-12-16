@@ -20,7 +20,7 @@ export function viewBalances(options?: {
   const table = addTableWithHeader(containerSelector, labels);
   let balances = account.withAllChildBalances(State.EndDate);
   balances = balances.filter(
-    (b) => b.account.depthFrom(account) <= State.View.BalanceDepth
+    (b) => b.account.depthFrom(account) <= State.View.BalanceDepth,
   );
 
   const rows = table.append("tbody").selectAll("tr").data(balances).enter();

@@ -1,5 +1,6 @@
+import { select } from "d3-selection";
 import {
-  Account,
+  type Account,
   Accounts,
   loadAccounts,
   loadTransactions,
@@ -7,8 +8,8 @@ import {
   MinDate,
   Roots,
 } from "./account";
-import { dateToString } from "./utils";
 import { loadCommodities, loadPrices } from "./commodity";
+import { dateToString } from "./utils";
 import {
   EndDateInput,
   RootAccountSelect,
@@ -20,7 +21,6 @@ import {
   updateView,
   Views,
 } from "./views";
-import { select } from "d3-selection";
 
 function initializeUI() {
   // Need to load before initializing the UI state.

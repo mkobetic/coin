@@ -1,15 +1,15 @@
 import { select } from "d3-selection";
 import { timeMonth, timeWeek, timeYear } from "d3-time";
+import type { Account } from "./account";
+import { type PostingGroup, shortenAccountName, topN } from "./utils";
+import { viewAggregatedRegisterChart } from "./viewsAggregatedRegisterChart";
+import { viewBalances } from "./viewsBalances";
+import { viewBalancesChart } from "./viewsBalancesChart";
 import {
   renderPostings,
   renderPostingsWithSubAccounts,
   viewRegister,
 } from "./viewsRegister";
-import { viewAggregatedRegisterChart } from "./viewsAggregatedRegisterChart";
-import { Account } from "./account";
-import { PostingGroup, shortenAccountName, topN } from "./utils";
-import { viewBalances } from "./viewsBalances";
-import { viewBalancesChart } from "./viewsBalancesChart";
 
 export const Aggregation = {
   None: null,
@@ -197,7 +197,7 @@ export function addAggregateInput(
     State.View.Aggregate = selected as keyof typeof Aggregation;
     updateView();
   });
-  let data = Object.keys(Aggregation).filter(
+  const data = Object.keys(Aggregation).filter(
     (k) => opts.includeNone || k != "None",
   );
   if (!opts.includeNone && State.View.Aggregate == "None") {

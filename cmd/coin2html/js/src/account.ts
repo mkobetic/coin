@@ -1,12 +1,13 @@
+import type { TimeInterval } from "d3-time";
 import { Amount, Commodity } from "./commodity";
-import { State } from "./views";
 import {
-  AccountBalanceAndTotal,
-  AccountPostingGroups,
+  type AccountBalanceAndTotal,
+  type AccountPostingGroups,
   dateToString,
   groupBy,
   trimToDateRange,
 } from "./utils";
+import { State } from "./views";
 
 /**
  *  Account, Posting and Transaction
@@ -61,8 +62,7 @@ export class Account {
     exclude: Account[] = [],
   ): Posting[] {
     return this.withAllChildren(exclude)
-      .map((acc) => trimToDateRange(acc.postings, from, to))
-      .flat()
+      .flatMap((acc) => trimToDateRange(acc.postings, from, to))
       .sort(
         (a, b) =>
           a.transaction.posted.getTime() - b.transaction.posted.getTime(),
@@ -71,7 +71,7 @@ export class Account {
   withAllChildPostingGroups(
     from: Date,
     to: Date,
-    groupKey: d3.TimeInterval,
+    groupKey: TimeInterval,
     exclude: Account[] = [],
   ): AccountPostingGroups[] {
     let accounts = this.allChildren(exclude);

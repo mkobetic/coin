@@ -20,17 +20,17 @@ This repository contains two distinct projects that are developed somewhat indep
      - `cmd/gen2coin`: sample ledger generator
      - `cmd/coin2html`: single-file HTML viewer generator (Go wrapper that serializes ledger data as JSON and embeds the built JS viewer)
 2. **JS/TS Viewer Subproject (`cmd/coin2html/js/`)**
-   - Standalone TypeScript + D3.js + Webpack single-page application that builds `dist/head.html` and `dist/body.html`.
-   - Has its own dependencies (`package.json`), test suite (`jest`), linter (`prettier` + `eslint`), and local agent rules in [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md).
+   - Standalone TypeScript + D3.js + `esbuild` single-page application that bundles `src/ui.ts` into `dist/app.js`.
+   - Has its own dependencies (`package.json`), test suite (`node --test`), linter/formatter (`biome`), and local agent rules in [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md).
 
 ### Boundary & Independent Development Guidelines
 
-- **Go-only changes**: Work directly in the root package and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/head.html` and `dist/body.html` to exist for `//go:embed` in `cmd/coin2html`.
-- **JS/TS-only changes**: Work inside `cmd/coin2html/js/` following [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md). Run Jest tests and linters directly via `npm --prefix cmd/coin2html/js` without rebuilding Go binaries during iteration.
+- **Go-only changes**: Work directly in the root package and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/app.js` to exist for `//go:embed` in `cmd/coin2html`.
+- **JS/TS-only changes**: Work inside `cmd/coin2html/js/` following [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md). Run tests and linters directly via `npm --prefix cmd/coin2html/js` without rebuilding Go binaries during iteration.
 - **Cross-boundary / Integration changes**:
   - The contract between `cmd/coin2html/main.go` and `cmd/coin2html/js/` consists of:
     1. Four `<script type="application/json">` elements (`#importedCommodities`, `#importedPrices`, `#importedAccounts`, `#importedTransactions`) serialized by Go and parsed by `cmd/coin2html/js/src/ui.ts`.
-    2. Two bundled HTML fragments (`cmd/coin2html/js/dist/head.html` and `cmd/coin2html/js/dist/body.html`) produced by `npm --prefix cmd/coin2html/js run build` (or `go generate ./cmd/coin2html`) and embedded via `//go:embed` in `cmd/coin2html/main.go`.
+    2. Static templates/styles (`cmd/coin2html/js/head.html`, `styles.css`, `body.html`) and the bundled JS file (`cmd/coin2html/js/dist/app.js`, produced by `npm --prefix cmd/coin2html/js run build` or `go generate ./cmd/coin2html`) embedded via `//go:embed` and assembled into the final HTML page by `cmd/coin2html/main.go`.
   - Follow [`.agents/skills/coin2html-bundle/SKILL.md`](.agents/skills/coin2html-bundle/SKILL.md) when updating the embedded bundle or regenerating `examples/yearly/viewer/index.html`.
   - When a task spans both Go and JS/TS, keep changes modular or delegate the `cmd/coin2html/js` work to a subagent scoped to `cmd/coin2html/js/`.
 
@@ -72,7 +72,7 @@ This repository contains two distinct projects that are developed somewhat indep
 - **Run Go unit tests**:
   ```sh
   make test-go
-  # or directly (once cmd/coin2html/js/dist/* exists):
+  # or directly (once cmd/coin2html/js/dist/app.js exists):
   CGO_ENABLED=0 go test ./...
   ```
 - **Run CLI fixture tests** (`tests/**/*.test`):

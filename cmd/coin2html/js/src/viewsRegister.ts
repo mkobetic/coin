@@ -1,32 +1,33 @@
-import {
-  Aggregation,
-  State,
-  addAggregateInput,
-  addIncludeNotesInput,
-  addIncludeSubAccountsInput,
-  addSubAccountMaxInput,
-  emptyElement,
-  MainView,
-  addShowLocationInput,
-  addAggregationStyleInput,
-  showDetails,
-  addTableWithHeader,
-  updateView,
-  addExcludedSubAccountsSpan,
-} from "./views";
-import { Account, Posting } from "./account";
+import { select } from "d3-selection";
+import type { TimeInterval } from "d3-time";
+import type { Account, Posting } from "./account";
+import { Amount } from "./commodity";
 import {
   balanceOrSum,
   dateToString,
   groupBy,
   groupByWithSubAccounts,
   last,
-  PostingGroup,
+  type PostingGroup,
   shortenAccountName,
   trimToDateRange,
 } from "./utils";
-import { Amount } from "./commodity";
-import { select } from "d3-selection";
+import {
+  Aggregation,
+  addAggregateInput,
+  addAggregationStyleInput,
+  addExcludedSubAccountsSpan,
+  addIncludeNotesInput,
+  addIncludeSubAccountsInput,
+  addShowLocationInput,
+  addSubAccountMaxInput,
+  addTableWithHeader,
+  emptyElement,
+  MainView,
+  State,
+  showDetails,
+  updateView,
+} from "./views";
 
 export function viewRegister(options?: {
   negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
@@ -73,7 +74,7 @@ export function viewRegister(options?: {
 
 function viewRegisterAggregated(
   containerSelector: string,
-  groupKey: d3.TimeInterval,
+  groupKey: TimeInterval,
   account: Account,
   options: {
     negated: boolean;
@@ -113,7 +114,7 @@ function viewRegisterAggregated(
 
 function viewRegisterAggregatedWithSubAccounts(
   containerSelector: string,
-  groupKey: d3.TimeInterval,
+  groupKey: TimeInterval,
   account: Account,
   options: {
     negated: boolean;

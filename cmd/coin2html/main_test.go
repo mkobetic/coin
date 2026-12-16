@@ -54,8 +54,11 @@ account Expenses:Food
 	html := htmlBuf.String()
 
 	assert.True(t, strings.HasPrefix(html, "<!DOCTYPE html>\n<html lang=\"en\">\n"))
-	assert.True(t, strings.Contains(html, htmlHead))
+	assert.True(t, strings.Contains(html, "<title>COIN</title>"))
+	assert.True(t, strings.Contains(html, "<style>\n"+stylesCSS+"\n</style>\n</head>"))
 	assert.True(t, strings.Contains(html, htmlBody))
+	assert.True(t, strings.Contains(html, "<script>\n"+appJS+"\n</script>"))
+	assert.False(t, strings.Contains(appJS, "</script>"), "bundled JS must not contain literal </script>")
 	assert.True(t, strings.HasSuffix(html, "</body>\n</html>\n"))
 
 	// Verify embedded JSON blocks match the Go -> JS viewer contract
