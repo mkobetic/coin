@@ -110,3 +110,35 @@ account BBB
 	assert.True(t, cmd.modify(coin.Transactions[0]), "expected modify to return true when adding -tt: tag")
 	assert.EqualStrings(t, coin.Transactions[0].Notes, "#checked")
 }
+
+func withTempDB(t *testing.T) string {
+	t.Helper()
+	coin.Reset()
+	dir := t.TempDir()
+	origDB := coin.DB
+	origAcc := coin.AccountsFile
+	origCom := coin.CommoditiesFile
+	origPrices := coin.PricesFile
+	origTx := coin.TransactionsFile
+	coin.DB = dir
+	coin.AccountsFile = filepath.Join(dir, coin.AccountsFilename)
+	coin.CommoditiesFile = filepath.Join(dir, coin.CommoditiesFilename)
+	coin.PricesFile = filepath.Join(dir, coin.PricesFilename)
+	coin.TransactionsFile = filepath.Join(dir, coin.TransactionsFilename)
+	t.Cleanup(func() {
+		coin.Reset()
+		coin.DB = origDB
+		coin.AccountsFile = origAcc
+		coin.CommoditiesFile = origCom
+		coin.PricesFile = origPrices
+		coin.TransactionsFile = origTx
+	})
+	return dir
+}
+
+func writeLedgerFile(t *testing.T, dir, name, content string) string {
+	t.Helper()
+	fn := filepath.Join(dir, name)
+	assert.NoError(t, os.WriteFile(fn, []byte(content), 0o600))
+	return fn
+}
