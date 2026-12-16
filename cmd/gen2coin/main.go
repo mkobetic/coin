@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -61,6 +62,11 @@ func main() {
 	if begin.IsZero() {
 		begin = end.AddDate(0, -3, 0)
 	}
+	transactions := generate(begin, end, withBalances)
+	writeLedger(dir, transactions, byYear, byMonth, asJson, os.Stdout)
+}
+
+func generate(begin, end time.Time, withBalances bool) samples {
 	var transactions samples
 	for _, r := range personal() {
 		transactions = append(transactions, r.generateTransactions(begin, end)...)
@@ -75,18 +81,21 @@ func main() {
 			a.CheckPostings()
 		}
 	}
+	return transactions
+}
 
+func writeLedger(dir string, transactions samples, byYear, byMonth, asJson bool, stdout io.Writer) {
 	if dir == "" { // just dump everything into stdout
 		if asJson {
-			encoder := json.NewEncoder(os.Stdout)
+			encoder := json.NewEncoder(stdout)
 			encoder.SetIndent("", "\t")
 			encoder.Encode(transactions)
-		 } else {
-				for _, t := range transactions {
-					t.Write(os.Stdout, false, false)
-					fmt.Fprintln(os.Stdout)
-				}
+		} else {
+			for _, t := range transactions {
+				t.Write(stdout, false, false)
+				fmt.Fprintln(stdout)
 			}
+		}
 		return
 	}
 

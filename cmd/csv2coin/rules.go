@@ -139,18 +139,20 @@ func ScanSource(line []byte, s *bufio.Scanner) *Source {
 }
 
 func (s *Source) Write(w io.Writer) {
-	fmt.Fprintln(w, s.name)
+	fmt.Fprintf(w, "%s %d\n", s.name, s.skip)
 	for _, n := range labels {
 		fs := s.fields[n]
 		for _, f := range fs {
-			if f.re == nil {
-				if f.out != "" {
-					fmt.Fprintf(w, "  %s %s\n", n, f.out)
+			if f.idx == nil {
+				if f.re == nil {
+					fmt.Fprintf(w, "  %s \"%s\"\n", n, f.out)
 				} else {
-					fmt.Fprintf(w, "  %s %d\n", n, f.idx)
+					fmt.Fprintf(w, "  %s \"%s\" %s %s\n", n, f.out, f.condField, f.re)
 				}
+			} else if f.re == nil {
+				fmt.Fprintf(w, "  %s %d\n", n, *f.idx)
 			} else {
-				fmt.Fprintf(w, "  %s %d %s %s\n", n, f.idx, f.out, f.re)
+				fmt.Fprintf(w, "  %s %d \"%s\" %s\n", n, *f.idx, f.out, f.re)
 			}
 		}
 	}

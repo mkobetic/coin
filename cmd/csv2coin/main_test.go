@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
 	"github.com/mkobetic/coin"
 	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/check"
 )
 
 var rules *Rules
@@ -153,4 +155,79 @@ func Test_Sample2(t *testing.T) {
 		got := txs[i].String()
 		assert.Equal(t, got, exp)
 	}
+}
+
+func Test_ParseFields(t *testing.T) {
+	fields := parseFields("0,1,2,3,4,5,6,7")
+	assert.Equal(t, len(fields), len(labels))
+	row := []string{"XXX", "Coffee", "2020/01/01", "-5.00", "USD", "", "", "my note"}
+	assert.Equal(t, fields["account"].Value(row, fields), "XXX")
+	assert.Equal(t, fields["description"].Value(row, fields), "Coffee")
+	assert.Equal(t, fields["note"].Value(row, fields), "my note")
+
+	expectCheckExit := func(fn func()) {
+		t.Helper()
+		exited := false
+		var buf bytes.Buffer
+		origOut, origExit := check.Output, check.Exit
+		check.Output = &buf
+		check.Exit = func(int) { exited = true; panic("exit") }
+		defer func() {
+			check.Output, check.Exit = origOut, origExit
+		}()
+		func() {
+			defer func() { _ = recover() }()
+			fn()
+		}()
+		assert.True(t, exited, "expected check.Exit to be called")
+	}
+
+	// Wrong number of columns
+	expectCheckExit(func() { parseFields("0,1,2") })
+	// Non-integer column index
+	expectCheckExit(func() { parseFields("0,1,2,abc,4,5,6,7") })
+}
+
+func Test_TransactionFromEdgeCases(t *testing.T) {
+	// Register a commodity with distinct Symbol for CommoditiesBySymbol lookup
+	coin.CommoditiesBySymbol["VXF.TO"] = coin.Commodities["VXF"]
+	coin.CommoditiesBySymbol["US$"] = coin.Commodities["USD"]
+	t.Cleanup(func() {
+		delete(coin.CommoditiesBySymbol, "VXF.TO")
+		delete(coin.CommoditiesBySymbol, "US$")
+	})
+
+	localRules := ReadRules(strings.NewReader(`edge 0
+  account 0
+  description 1
+  date 2
+  amount 3
+  currency 4
+  symbol 5
+  quantity 6
+  note 7
+---
+XXX Assets:Investments:XXX
+  -- DROPME
+  Income:Dividends DIV
+  Assets:Investments:XXX BUY
+`))
+
+	src := localRules.sources["edge"]
+
+	// Rule with -- drops transaction (returns nil)
+	txs := readTransactions(strings.NewReader("XXX,DROPME,2020/01/01,10.00,USD,,,\n"), src, localRules)
+	assert.Equal(t, len(txs), 0)
+
+	// Symbol present with empty quantity falls back to t.Post; currency resolved via CommoditiesBySymbol
+	txs = readTransactions(strings.NewReader("XXX,DIV,2020/01/02,25.00,US$,VXF.TO,,\n"), src, localRules)
+	assert.Equal(t, len(txs), 1)
+	assert.Equal(t, txs[0].Postings[0].Account.FullName, "Assets:Investments:XXX:USD")
+	assert.Equal(t, txs[0].Postings[1].Account.FullName, "Income:Dividends")
+
+	// Symbol resolved via CommoditiesBySymbol with same-sign quantity/amount negates quantity
+	txs = readTransactions(strings.NewReader("XXX,BUY,2020/01/03,500.00,USD,VXF.TO,10.000,\n"), src, localRules)
+	assert.Equal(t, len(txs), 1)
+	assert.True(t, strings.Contains(txs[0].String(), "-10.000 VXF"))
+	assert.True(t, strings.Contains(txs[0].String(), "500.00 USD"))
 }

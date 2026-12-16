@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"math/big"
 	"strings"
@@ -120,6 +121,128 @@ func Test_ReadTransactions(t *testing.T) {
 	} {
 		assert.Equal(t, txs[i].String(), tx)
 	}
+}
+
+func Test_ReadCreditCardTransactionsAndError(t *testing.T) {
+	rules, err := coin.ReadRules(strings.NewReader(sample))
+	assert.NoError(t, err)
+
+	ccOFX := `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+<SIGNONMSGSRSV1>
+<SONRS>
+<STATUS><CODE>0<SEVERITY>INFO</STATUS>
+<DTSERVER>20190201000000
+<LANGUAGE>ENG
+</SONRS>
+</SIGNONMSGSRSV1>
+<CREDITCARDMSGSRSV1>
+<CCSTMTTRNRS>
+<TRNUID>1
+<STATUS><CODE>0<SEVERITY>INFO</STATUS>
+<CCSTMTRS>
+<CURDEF>CAD
+<CCACCTFROM>
+<ACCTID>479347938749398
+</CCACCTFROM>
+<BANKTRANLIST>
+<DTSTART>20190101000000
+<DTEND>20190131000000
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20190110000000
+<TRNAMT>-45.50
+<FITID>1001
+<NAME>COSTCO WHOLESALE
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20190111000000
+<TRNAMT>-10.00
+<FITID>1002
+<NAME>WATSWR IGNORE
+</STMTTRN>
+</BANKTRANLIST>
+</CCSTMTRS>
+</CCSTMTTRNRS>
+</CREDITCARDMSGSRSV1>
+</OFX>
+`
+	txs, err := readTransactions(strings.NewReader(ccOFX), rules)
+	assert.NoError(t, err)
+	assert.Equal(t, len(txs), 1)
+	assert.Equal(t, txs[0].Description, "COSTCO WHOLESALE")
+	assert.Equal(t, txs[0].Postings[0].Account.FullName, "Expenses:Groceries")
+	assert.Equal(t, txs[0].Postings[1].Account.FullName, "Liabilities:Credit:MC")
+
+	// Invalid OFX returns error
+	_, err = readTransactions(strings.NewReader("not an ofx file"), rules)
+	assert.True(t, err != nil)
+}
+
+func Test_DedupTransactions(t *testing.T) {
+	cad := coin.Commodities["CAD"]
+	bank := coin.AccountsByName["Assets:Bank:Checking"]
+	food := coin.AccountsByName["Expenses:Groceries"]
+	day1 := coin.MustParseDate("2020/05/01")
+	day2 := coin.MustParseDate("2020/05/02")
+
+	makeTx := func(day time.Time, desc, amt string, bal *coin.Amount) *coin.Transaction {
+		tr := &coin.Transaction{Posted: day, Description: desc}
+		tr.Post(bank, food, coin.MustParseAmount(amt, cad), bal)
+		return tr
+	}
+
+	existingTx := makeTx(day1, "Old Store", "-25.00", nil)
+	existing := coin.TransactionsByTime{existingTx}
+
+	dupExisting := makeTx(day1, "Old Store Dup", "-25.00", nil)
+	firstBatch := makeTx(day1, "New Store", "-40.00", nil)
+	dupBatchWithBal := makeTx(day1, "New Store Dup", "-40.00", coin.MustParseAmount("500.00", cad))
+	day2Tx := makeTx(day2, "Next Day", "-15.00", nil)
+
+	var log bytes.Buffer
+	got := dedupTransactions(existing, coin.TransactionsByTime{
+		dupExisting,
+		firstBatch,
+		dupBatchWithBal,
+		day2Tx,
+	}, &log)
+
+	assert.Equal(t, len(got), 2)
+	assert.Equal(t, got[0], firstBatch)
+	// Balance assertion from duplicate batch tx must be merged into kept firstBatch tx
+	assert.True(t, got[0].Postings[1].BalanceAsserted)
+	assert.Equal(t, got[0].Postings[1].Balance.String(), "500.00")
+	assert.Equal(t, got[1], day2Tx)
+	assert.Equal(t, strings.Count(log.String(), "DROPPING DUPLICATE TRANSACTION"), 2)
+}
+
+func Test_WriteOFXIDs(t *testing.T) {
+	checking := coin.AccountsByName["Assets:Bank:Checking"]
+	mc := coin.AccountsByName["Liabilities:Credit:MC"]
+	origBank, origAcct, origMC := checking.OFXBankId, checking.OFXAcctId, mc.OFXAcctId
+	t.Cleanup(func() {
+		checking.OFXBankId, checking.OFXAcctId, mc.OFXAcctId = origBank, origAcct, origMC
+	})
+	checking.OFXBankId = "200000100"
+	checking.OFXAcctId = "392843029797099"
+	mc.OFXBankId = ""
+	mc.OFXAcctId = "479347938749398"
+
+	var out bytes.Buffer
+	writeOFXIDs(&out)
+	assert.True(t, strings.Contains(out.String(), "200000100/392843029797099 Assets:Bank:Checking\n"))
+	assert.True(t, strings.Contains(out.String(), "479347938749398 Liabilities:Credit:MC\n"))
 }
 
 var sample = `
