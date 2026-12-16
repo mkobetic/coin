@@ -1,7 +1,6 @@
 package coin
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"sort"
@@ -321,5 +320,5 @@ func (t *Transaction) MarshalJSON() ([]byte, error) {
 	if len(t.Tags) > 0 {
 		value["tags"] = t.Tags
 	}
-	return json.MarshalIndent(value, "", "\t")
+	return marshalJSON(value)
 }

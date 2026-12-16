@@ -46,6 +46,8 @@ func Test_CommodityMarshalJSON(t *testing.T) {
 		Name:     "Index Fund",
 		Decimals: 4,
 		Code:     "MF-814",
+		NoMarket: true,
+		Symbol:   "NBC814.TO",
 		file:     "commodities.coin",
 		line:     10,
 	}
@@ -54,6 +56,8 @@ func Test_CommodityMarshalJSON(t *testing.T) {
 	m = unmarshalMap(t, data)
 	assert.Equal(t, m["id"], "NBC814")
 	assert.Equal(t, m["code"], "MF-814")
+	assert.Equal(t, m["nomarket"], true)
+	assert.Equal(t, m["symbol"], "NBC814.TO")
 	assert.Equal(t, m["location"], "commodities.coin:10")
 }
 
@@ -112,20 +116,22 @@ func Test_AccountMarshalJSON(t *testing.T) {
 	}
 
 	full := &Account{
-		Name:      "Checking",
-		FullName:  "Assets:Checking",
-		Commodity: cad,
-		Parent:    parent,
-		Closed:    MustParseDate("2021/12/31"),
-		Code:      "1010",
-		file:      "accounts.coin",
-		line:      12,
+		Name:        "Checking",
+		FullName:    "Assets:Checking",
+		Description: "Primary checking",
+		Commodity:   cad,
+		Parent:      parent,
+		Closed:      MustParseDate("2021/12/31"),
+		Code:        "1010",
+		file:        "accounts.coin",
+		line:        12,
 	}
 	data, err = json.Marshal(full)
 	assert.NoError(t, err)
 	m = unmarshalMap(t, data)
 	assert.Equal(t, m["name"], "Checking")
 	assert.Equal(t, m["fullName"], "Assets:Checking")
+	assert.Equal(t, m["description"], "Primary checking")
 	assert.Equal(t, m["parent"], "Assets")
 	assert.Equal(t, m["closed"], "2021/12/31")
 	assert.Equal(t, m["code"], "1010")
@@ -208,4 +214,22 @@ func Test_PostingAndTransactionMarshalJSON(t *testing.T) {
 	postings, ok := tm["postings"].([]interface{})
 	assert.True(t, ok)
 	assert.Equal(t, len(postings), 2)
+}
+
+func Test_CurrentJournalNormalizesNilGlobals(t *testing.T) {
+	withCleanLedger(t)
+	Commodities = nil
+	Prices = nil
+	AccountsByName = nil
+	Transactions = nil
+
+	j := CurrentJournal()
+	assert.NotNil(t, j.Commodities)
+	assert.NotNil(t, j.Prices)
+	assert.NotNil(t, j.Accounts)
+	assert.NotNil(t, j.Transactions)
+
+	data, err := json.Marshal(j)
+	assert.NoError(t, err)
+	assert.Equal(t, string(data), `{"commodities":{},"prices":[],"accounts":{},"transactions":[]}`)
 }

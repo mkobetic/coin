@@ -1,7 +1,6 @@
 package coin
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -94,5 +93,5 @@ func (p *Posting) MarshalJSON() ([]byte, error) {
 	if p.Tags != nil {
 		value["tags"] = p.Tags
 	}
-	return json.MarshalIndent(value, "", "\t")
+	return marshalJSON(value)
 }

@@ -2,7 +2,6 @@ package coin
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"math/big"
@@ -259,5 +258,11 @@ func (c *Commodity) MarshalJSON() ([]byte, error) {
 	if c.Code != "" {
 		value["code"] = c.Code
 	}
-	return json.MarshalIndent(value, "", "\t")
+	if c.NoMarket {
+		value["nomarket"] = true
+	}
+	if c.Symbol != "" {
+		value["symbol"] = c.Symbol
+	}
+	return marshalJSON(value)
 }
