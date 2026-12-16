@@ -56,7 +56,7 @@ func (s *Posting) Write(w io.Writer, accountOffset, accountWidth, amountWidth in
 
 func (s *Posting) String() string {
 	var b strings.Builder
-	s.Write(&b, 0, len(s.Account.FullName)+2, bigLog10(s.Quantity.Int)+3, false, false)
+	_ = s.Write(&b, 0, len(s.Account.FullName)+2, bigLog10(s.Quantity.Int)+3, false, false)
 	return b.String()
 }
 

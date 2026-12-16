@@ -83,7 +83,7 @@ func (cmd *cmdModify) execute(f io.Writer) {
 	if cmd.NArg() == 0 { // for testing
 		for _, t := range coin.Transactions {
 			cmd.modify(t)
-			t.Write(f, false, cmd.thousandSep)
+			check.NoError(t.Write(f, false, cmd.thousandSep), "writing transaction")
 			fmt.Fprintln(f)
 		}
 		return
@@ -98,7 +98,7 @@ func (cmd *cmdModify) execute(f io.Writer) {
 			if cmd.modify(t) {
 				count++
 			}
-			t.Write(tf, false, cmd.thousandSep)
+			check.NoError(t.Write(tf, false, cmd.thousandSep), "writing transaction")
 			fmt.Fprintln(tf)
 		}
 		err = tf.Close()

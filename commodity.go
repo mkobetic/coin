@@ -84,7 +84,7 @@ func (c *Commodity) Format(f fmt.State, r rune) {
 	if r == 'd' {
 		verb = "d"
 	}
-	io.WriteString(f, c.string(verb))
+	_, _ = io.WriteString(f, c.string(verb))
 }
 
 func (c *Commodity) string(verb string) string {

@@ -85,11 +85,11 @@ func (cmd *cmdTest) run(f io.Writer) bool {
 			return false
 		}
 		command = command.newCommand(command.Name())
+		var cmdArgs []string
 		if len(args) > 1 {
-			command.Parse(args[1:])
-		} else {
-			command.Parse(nil)
+			cmdArgs = args[1:]
 		}
+		check.NoError(command.Parse(cmdArgs), "parsing test command %s", t.Cmd)
 		var b bytes.Buffer
 		command.execute(&b)
 		// If the test result is empty, update the test file
@@ -109,14 +109,14 @@ func (cmd *cmdTest) run(f io.Writer) bool {
 		}
 		success = false
 		fmt.Fprintf(f, "FAIL %s %s\n", t.Location(), t.Cmd)
-		difflib.WriteUnifiedDiff(f,
+		check.NoError(difflib.WriteUnifiedDiff(f,
 			difflib.UnifiedDiff{
 				B:        difflib.SplitLines(b.String()),
 				A:        difflib.SplitLines(string(t.Result)),
 				FromFile: "expected",
 				ToFile:   "actual",
 				Context:  3,
-			})
+			}), "writing diff")
 	}
 	if len(toUpdate) > 0 {
 		updateTestFile(toUpdate)

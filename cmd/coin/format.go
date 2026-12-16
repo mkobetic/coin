@@ -75,7 +75,7 @@ func (cmd *cmdFormat) writeTransactions(f io.Writer) {
 			t.Description = trimWS(t.Description)[0]
 			t.Notes = trimWS(t.Notes...)
 		}
-		t.Write(f, cmd.ledger, cmd.thousandSep)
+		check.NoError(t.Write(f, cmd.ledger, cmd.thousandSep), "writing transaction")
 		fmt.Fprintln(f)
 	}
 }

@@ -68,7 +68,7 @@ func (p *Parser) parsePrice(fn string) (*Price, error) {
 
 func (p *Price) String() string {
 	var b strings.Builder
-	p.Write(&b, false)
+	_ = p.Write(&b, false)
 	return b.String()
 }
 

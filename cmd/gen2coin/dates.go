@@ -20,7 +20,6 @@ type dateGen func(begin, end time.Time) []time.Time
 
 var anyday = []time.Weekday{time.Sunday, time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday}
 var weekday = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday}
-var weekend = []time.Weekday{time.Sunday, time.Saturday}
 
 // weekly generates list of dates (sorted ascendigly) for @count out of @days every @interval weeks.
 // if @count is less then len(@days), the days are picked randomly.

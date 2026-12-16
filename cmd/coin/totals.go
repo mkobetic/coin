@@ -33,14 +33,14 @@ func (t *timeTotal) Categories() (keys []string) {
 func (t *timeTotal) AddIn(t2 *timeTotal, keysOnly bool) {
 	check.If(t.Time.Equal(t2.Time), "%v is not equal to %v", t.Time, t2.Time)
 	if t.total != nil && !keysOnly {
-		t.total.AddIn(t2.total)
+		check.NoError(t.total.AddIn(t2.total), "cannot add %a to totals", t2.total)
 		return
 	}
 	for k, v := range t2.totals {
 		amt := t.totals[k]
 		if amt != nil {
 			if !keysOnly {
-				amt.AddIn(v)
+				check.NoError(amt.AddIn(v), "cannot add %a to totals", v)
 			}
 		} else {
 			if keysOnly {
@@ -651,15 +651,16 @@ type rows [][]string
 func (rs rows) writeCSV(f io.Writer) {
 	w := csv.NewWriter(f)
 	for _, r := range rs {
-		w.Write(r)
+		check.NoError(w.Write(r), "writing csv row")
 	}
 	w.Flush()
+	check.NoError(w.Error(), "flushing csv output")
 }
 
 func (rs rows) writeJSON(f io.Writer) {
 	w := json.NewEncoder(f)
 	for _, r := range rs {
-		w.Encode(r)
+		check.NoError(w.Encode(r), "writing json row")
 	}
 }
 
