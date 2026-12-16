@@ -31,16 +31,16 @@ func (t *timeTotal) Categories() (keys []string) {
 }
 
 func (t *timeTotal) AddIn(t2 *timeTotal, keysOnly bool) {
-	check.If(t.Time.Equal(t2.Time), "%v is not equal to %v", t.Time, t2.Time)
+	check.If(t.Equal(t2.Time), "%v is not equal to %v", t.Time, t2.Time)
 	if t.total != nil && !keysOnly {
-		t.total.AddIn(t2.total)
+		check.NoError(t.total.AddIn(t2.total), "cannot add %a to totals", t2.total)
 		return
 	}
 	for k, v := range t2.totals {
 		amt := t.totals[k]
 		if amt != nil {
 			if !keysOnly {
-				amt.AddIn(v)
+				check.NoError(amt.AddIn(v), "cannot add %a to totals", v)
 			}
 		} else {
 			if keysOnly {
@@ -78,7 +78,7 @@ func (t *timeTotal) Commodity() *coin.Commodity {
 }
 
 func (t *timeTotal) String() string {
-	output := t.Time.Format(coin.DateFormat) + ": "
+	output := t.Format(coin.DateFormat) + ": "
 	if t.total != nil {
 		return output + t.total.String()
 	}
@@ -187,11 +187,11 @@ func (ts *timeTotals) mergeTotals(ts2 *timeTotals, keysOnly bool) {
 	var j int
 	for _, t := range ts2.all {
 		i := sort.Search(len(remaining), func(i int) bool {
-			return !remaining[i].Time.Before(t.Time)
+			return !remaining[i].Before(t.Time)
 		})
 		remaining = remaining[i:]
 		j += i
-		if len(remaining) > 0 && remaining[0].Time.Equal(t.Time) {
+		if len(remaining) > 0 && remaining[0].Equal(t.Time) {
 			remaining[0].AddIn(t, keysOnly)
 		} else {
 			offsets = append(offsets, j)
@@ -274,7 +274,7 @@ func (ts *timeTotals) maxPeriodWidth() int {
 	if ts.timeReducer == nil {
 		return 0
 	}
-	return len(ts.all[0].Time.Format(ts.format))
+	return len(ts.all[0].Format(ts.format))
 }
 
 func (ts *timeTotals) maxCategoryWidth() int {
@@ -335,7 +335,7 @@ func (ts *timeTotals) validate(acc string) {
 	check.If(ts.current != nil, "current nil for %s", acc)
 	for _, t := range ts.all {
 		check.If(t.total != nil, "amount nil @ %s for %s",
-			t.Time.Format(coin.DateFormat),
+			t.Format(coin.DateFormat),
 			acc,
 		)
 	}
@@ -358,11 +358,11 @@ func (ts *timeTotals) String() string {
 		}
 		return fmt.Sprintf("%d(%s ...)", count, strings.Join(keys, ", "))
 	}
-	from := ts.all[0].Time.Format(coin.DateFormat)
+	from := ts.all[0].Format(coin.DateFormat)
 	if count == 1 {
 		return fmt.Sprintf("1(%s)", from)
 	}
-	to := ts.all[count-1].Time.Format(coin.DateFormat)
+	to := ts.all[count-1].Format(coin.DateFormat)
 	return fmt.Sprintf("%d(%s-%s)", count, from, to)
 }
 
@@ -558,7 +558,7 @@ func (ats accountTotals) print(f io.Writer,
 		for _, category := range categories {
 			var args []interface{}
 			if periodWidth > 0 {
-				tm := period.Time.Format(firstCol.format)
+				tm := period.Format(firstCol.format)
 				args = append(args, periodWidth, tm)
 			}
 			if categoryWidth > 0 {
@@ -570,9 +570,9 @@ func (ats accountTotals) print(f io.Writer,
 				t := ts.current
 				if periodWidth > 0 {
 					t = ts.all[i]
-					check.If(period.Time.Equal(t.Time), "%s[%d]: %s != %s\n", label(acc), i,
-						t.Time.Format(firstCol.format),
-						period.Time.Format(firstCol.format))
+					check.If(period.Equal(t.Time), "%s[%d]: %s != %s\n", label(acc), i,
+						t.Format(firstCol.format),
+						period.Format(firstCol.format))
 				}
 				amt := t.total
 				if category != "" {
@@ -619,7 +619,7 @@ func (ats accountTotals) rows(
 		for _, category := range categories {
 			var row []string
 			if hasPeriod {
-				row = append(row, period.Time.Format(firstCol.format))
+				row = append(row, period.Format(firstCol.format))
 			}
 			if hasCategory {
 				row = append(row, category)
@@ -630,9 +630,9 @@ func (ats accountTotals) rows(
 				t := ts.current
 				if hasPeriod {
 					t = ts.all[i]
-					check.If(period.Time.Equal(t.Time), "%s[%d]: %s != %s\n", label(acc), i,
-						t.Time.Format(firstCol.format),
-						period.Time.Format(firstCol.format))
+					check.If(period.Equal(t.Time), "%s[%d]: %s != %s\n", label(acc), i,
+						t.Format(firstCol.format),
+						period.Format(firstCol.format))
 				}
 				amt := t.total
 				if category != "" {
@@ -651,15 +651,16 @@ type rows [][]string
 func (rs rows) writeCSV(f io.Writer) {
 	w := csv.NewWriter(f)
 	for _, r := range rs {
-		w.Write(r)
+		check.NoError(w.Write(r), "writing csv row")
 	}
 	w.Flush()
+	check.NoError(w.Error(), "flushing csv output")
 }
 
 func (rs rows) writeJSON(f io.Writer) {
 	w := json.NewEncoder(f)
 	for _, r := range rs {
-		w.Encode(r)
+		check.NoError(w.Encode(r), "writing json row")
 	}
 }
 

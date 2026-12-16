@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"sort"
+
+	"github.com/mkobetic/coin/check"
 )
 
 var (
@@ -72,11 +74,11 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	var args []string
 	if len(os.Args) > 2 {
-		cmd.Parse(os.Args[2:])
-	} else {
-		cmd.Parse(nil)
+		args = os.Args[2:]
 	}
+	check.NoError(cmd.Parse(args), "parsing command arguments")
 	cmd.init()
 	cmd.execute(os.Stdout)
 }

@@ -1,5 +1,5 @@
 import { group } from "d3-array";
-import { stratify, treemap } from "d3-hierarchy";
+import { type HierarchyRectangularNode, stratify, treemap } from "d3-hierarchy";
 import { scaleSequential } from "d3-scale";
 import { interpolateBlues } from "d3-scale-chromatic";
 import { select } from "d3-selection";
@@ -12,9 +12,10 @@ import {
   updateAccount,
 } from "./views";
 
-function max(a: number, b: number) {
-  return a > b ? a : b;
-}
+type TreemapNode = HierarchyRectangularNode<AccountBalanceAndTotal> & {
+  nodeUid?: string;
+  clipUid?: string;
+};
 
 // based on https://observablehq.com/@d3/nested-treemap
 export function viewBalancesChart(options?: {
@@ -37,7 +38,7 @@ export function viewBalancesChart(options?: {
     )(account.withAllChildBalances(date));
   // compute the individual node.value that drives the treemap layout
   root = root.sum((a) =>
-    max(
+    Math.max(
       (opts.negated ? -1 : 1) *
         account.commodity.convert(a.balance, date).toNumber(),
       0,
@@ -45,14 +46,15 @@ export function viewBalancesChart(options?: {
   );
 
   const view = select(containerSelector);
-  const width = max((view.node()! as HTMLElement).clientWidth ?? 1200, 600);
-  const height = max(1600 - width * 0.67, 400);
+  const viewNode = view.node() as HTMLElement | null;
+  const width = Math.max(viewNode?.clientWidth ?? 1200, 600);
+  const height = Math.max(1600 - width * 0.67, 400);
   const tm = treemap<AccountBalanceAndTotal>()
     .size([width, height])
     .padding(4)
     .paddingTop(20);
   const nodes = tm(root);
-  const nodesByDepth = Array.from(group(nodes, (d) => d.depth))
+  const nodesByDepth: TreemapNode[][] = Array.from(group(nodes, (d) => d.depth))
     .sort((a, b) => a[0] - b[0])
     .map((d) => d[1])
     .slice(0, State.View.BalanceDepth);
@@ -94,11 +96,14 @@ export function viewBalancesChart(options?: {
 
   node
     .append("rect")
-    .attr("id", (d: any) => (d.nodeUid = `node-${uidCounter++}`))
+    .attr("id", (d) => {
+      d.nodeUid = `node-${uidCounter++}`;
+      return d.nodeUid;
+    })
     .attr("fill", (d) => color(d.depth))
     .attr("width", (d) => d.x1 - d.x0)
     .attr("height", (d) => d.y1 - d.y0)
-    .on("click", (e, { data }) => {
+    .on("click", (_, { data }) => {
       State.SelectedAccount = data.account;
       updateAccount();
     });
@@ -106,14 +111,17 @@ export function viewBalancesChart(options?: {
   // add a clippath to clip the text to the rectangle
   node
     .append("clipPath")
-    .attr("id", (d: any) => (d.clipUid = `clip-${uidCounter++}`))
+    .attr("id", (d) => {
+      d.clipUid = `clip-${uidCounter++}`;
+      return d.clipUid;
+    })
     .append("use")
-    .attr("xlink:href", (d: any) => `#${d.nodeUid}`);
+    .attr("xlink:href", (d) => `#${d.nodeUid}`);
 
   node
     .append("text")
-    .attr("clip-path", (d: any) => `url(#${d.clipUid})`)
-    .on("click", (e, { data }) => {
+    .attr("clip-path", (d) => `url(#${d.clipUid})`)
+    .on("click", (_, { data }) => {
       State.SelectedAccount = data.account;
       updateAccount();
     })
@@ -130,7 +138,7 @@ export function viewBalancesChart(options?: {
   const narrowBoxLimit = 150;
   // if the box is wide, put the spans on the same line
   node
-    .filter((d: any) => d.x1 - d.x0 > narrowBoxLimit)
+    .filter((d) => d.x1 - d.x0 > narrowBoxLimit)
     .selectAll("tspan")
     .attr("dx", 10)
     .attr("y", 15);

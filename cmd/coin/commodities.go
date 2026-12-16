@@ -83,7 +83,7 @@ func (cmd *cmdCommodities) execute(f io.Writer) {
 			lineFmt = "P %s %s %d %s\n"
 		}
 		coin.CommoditiesDo(func(c *coin.Commodity) {
-			if !(c.NoMarket || c.Id == coin.DefaultCommodityId) {
+			if !c.NoMarket && c.Id != coin.DefaultCommodityId {
 				var q *finance.Quote
 				var err error
 				if c.Symbol != "" {

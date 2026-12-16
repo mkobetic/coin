@@ -221,6 +221,7 @@ func ScanRules(line []byte, s *bufio.Scanner) (*RuleIndex, error) {
 	}
 }
 
+//nolint:unused
 func stringify(m [][]byte) (o []string) {
 	for _, b := range m {
 		o = append(o, string(b))

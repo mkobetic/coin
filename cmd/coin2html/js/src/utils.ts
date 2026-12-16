@@ -51,7 +51,6 @@ export function groupBy(
     const group = groups.get(k);
     group ? group.push(p) : groups.set(k, [p]);
   }
-  const data: PostingGroup[] = [];
   const total = new Amount(0, commodity);
   let balance = new Amount(0, commodity);
   return groupBy.range(State.StartDate, State.EndDate).map((date) => {
@@ -64,7 +63,7 @@ export function groupBy(
         sum.addIn(p.quantity, date);
       });
       total.addIn(sum, date);
-      balance = Amount.clone(last(postings)!.balance);
+      balance = Amount.clone(postings[postings.length - 1].balance);
     }
     return { date, postings, sum, total: Amount.clone(total), balance };
   });
@@ -138,12 +137,14 @@ export function groupByWithSubAccounts(
   );
   // compute average for each account
   const averages = groups.map((g, i) => {
-    const lastGroup = last(g.groups)!;
+    const lastGroup = last(g.groups);
     return {
       index: i,
-      avg:
-        account.commodity.convert(lastGroup.total, lastGroup.date).toNumber() /
-        g.groups.length,
+      avg: lastGroup
+        ? account.commodity
+            .convert(lastGroup.total, lastGroup.date)
+            .toNumber() / g.groups.length
+        : 0,
     };
   });
   // sort by average and pick top accounts
@@ -175,13 +176,9 @@ export function shortenAccountName(name: string, size: number) {
   for (let i = 0; over > 0 && i < parts.length; i++) {
     const l = parts[i].length;
     if (l == 0) continue;
-    const drop = min(over, l - 1);
+    const drop = Math.min(over, l - 1);
     parts[i] = parts[i].slice(0, l - drop);
     over -= drop;
   }
   return parts.join(":");
-}
-
-function min(a: number, b: number) {
-  return a < b ? a : b;
 }

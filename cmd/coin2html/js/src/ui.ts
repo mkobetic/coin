@@ -22,12 +22,18 @@ import {
   Views,
 } from "./views";
 
+function getImportedData(id: string): string {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing imported data element #${id}`);
+  return el.textContent ?? "";
+}
+
 function initializeUI() {
   // Need to load before initializing the UI state.
-  loadCommodities(document.getElementById("importedCommodities")!.innerText);
-  loadPrices(document.getElementById("importedPrices")!.innerText);
-  loadAccounts(document.getElementById("importedAccounts")!.innerText);
-  loadTransactions(document.getElementById("importedTransactions")!.innerText);
+  loadCommodities(getImportedData("importedCommodities"));
+  loadPrices(getImportedData("importedPrices"));
+  loadAccounts(getImportedData("importedAccounts"));
+  loadTransactions(getImportedData("importedTransactions"));
   State.SelectedAccount = Accounts.Assets;
   State.SelectedView = Object.keys(Views.Assets)[0];
   State.StartDate = MinDate;

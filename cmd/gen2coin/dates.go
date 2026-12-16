@@ -20,7 +20,6 @@ type dateGen func(begin, end time.Time) []time.Time
 
 var anyday = []time.Weekday{time.Sunday, time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday}
 var weekday = []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday}
-var weekend = []time.Weekday{time.Sunday, time.Saturday}
 
 // weekly generates list of dates (sorted ascendigly) for @count out of @days every @interval weeks.
 // if @count is less then len(@days), the days are picked randomly.
@@ -52,7 +51,7 @@ func weekly(count int, interval int, days ...time.Weekday) dateGen {
 			}
 			for _, pick := range picks {
 				pick := current.AddDate(0, 0, int(pick))
-				if !(end.Before(pick) || pick.Before(begin)) {
+				if !end.Before(pick) && !pick.Before(begin) {
 					dates = append(dates, pick)
 				}
 			}
@@ -103,7 +102,7 @@ func monthly(count int, interval int, days ...int) dateGen {
 					pick = current.AddDate(0, 0, p-1)
 				}
 				pY, pM, _ := pick.Date()
-				if cY == pY && cM == pM && !(end.Before(pick) || pick.Before(begin)) {
+				if cY == pY && cM == pM && !end.Before(pick) && !pick.Before(begin) {
 					newDates = append(newDates, pick)
 				}
 			}

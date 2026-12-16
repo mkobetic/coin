@@ -1,7 +1,7 @@
 package main
 
 import (
-	"io/ioutil"
+	"io"
 	"strings"
 	"testing"
 
@@ -57,7 +57,7 @@ and
 done
 `
 	r := newBMOReader(strings.NewReader(in))
-	got, err := ioutil.ReadAll(r)
+	got, err := io.ReadAll(r)
 	assert.NoError(t, err)
 	assert.Equal(t, string(got), out)
 }

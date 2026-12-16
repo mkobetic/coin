@@ -42,7 +42,7 @@ func Test_AmtBetween(t *testing.T) {
 
 	// Swapped bounds (a > b) and equal bounds (a == b)
 	swapped := amtBetween(50, 10, act, nil)
-	assert.True(t, swapped.Int.Int64() >= 1000 && swapped.Int.Int64() < 5000)
+	assert.True(t, swapped.Int64() >= 1000 && swapped.Int64() < 5000)
 	eq := amtBetween(25, 25, act, nil)
 	assert.Equal(t, eq.String(), "25.00")
 }

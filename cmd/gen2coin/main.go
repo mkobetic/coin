@@ -89,10 +89,10 @@ func writeLedger(dir string, transactions samples, byYear, byMonth, asJson bool,
 		if asJson {
 			encoder := json.NewEncoder(stdout)
 			encoder.SetIndent("", "\t")
-			encoder.Encode(transactions)
+			check.NoError(encoder.Encode(transactions), "encoding transactions as JSON")
 		} else {
 			for _, t := range transactions {
-				t.Write(stdout, false, false)
+				check.NoError(t.Write(stdout, false, false), "writing transaction")
 				fmt.Fprintln(stdout)
 			}
 		}
@@ -128,7 +128,7 @@ func writeLedger(dir string, transactions samples, byYear, byMonth, asJson bool,
 		w, err = os.Create(filepath.Join(dir, label+".coin"))
 		check.NoError(err, "opening transaction file %s.coin", label)
 		for _, t := range batch {
-			t.Write(w, false, false)
+			check.NoError(t.Write(w, false, false), "writing transaction")
 			fmt.Fprintln(w)
 		}
 		check.NoError(w.Close(), "closing transaction file %s.coin", label)

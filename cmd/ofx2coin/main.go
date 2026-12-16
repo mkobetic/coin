@@ -56,7 +56,7 @@ func main() {
 	}
 
 	if *dumpRules {
-		rules.Write(os.Stdout)
+		check.NoError(rules.Write(os.Stdout), "writing rules")
 		return
 	}
 
@@ -82,7 +82,7 @@ func main() {
 	}
 
 	for _, t := range transactions {
-		t.Write(os.Stdout, false, false)
+		check.NoError(t.Write(os.Stdout, false, false), "writing transaction")
 		fmt.Fprintln(os.Stdout)
 	}
 }

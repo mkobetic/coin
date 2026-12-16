@@ -68,7 +68,7 @@ func MustFindCommodity(id string, location string) *Commodity {
 	if c := Commodities[id]; c != nil {
 		return c
 	}
-	panic(fmt.Errorf("cannot find commodity %s\n\t%s\n", id, location))
+	panic(fmt.Errorf("cannot find commodity %s\n\t%s", id, location))
 }
 
 func LoadPrices() {
@@ -230,7 +230,7 @@ func ResolveAccounts() {
 	// sort children, link commodities
 	for _, a := range AccountsByName {
 		if pn := a.ParentName(); pn != "" {
-			warn.If(!(pn == a.Parent.FullName), "%s doesn't match parent name %s\n", a.Parent.Name, pn)
+			warn.If(pn != a.Parent.FullName, "%s doesn't match parent name %s\n", a.Parent.Name, pn)
 			warn.If(!isChild(a.Parent, a), "%s is not a child of %s\n", a.FullName, a.Parent.FullName)
 		}
 		if a.CommodityId != "" {

@@ -209,6 +209,7 @@ func (cmd *cmdRegister) trim(ps []*coin.Posting) postings {
 	return postings(ps)
 }
 
+//nolint:unused
 func (cmd *cmdRegister) debugf(format string, args ...interface{}) {
 	if !cmd.verbose {
 		return

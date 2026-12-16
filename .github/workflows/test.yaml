@@ -12,6 +12,10 @@ jobs:
         run: make setup-ts
       - name: Run tests
         run: make test-go
+      - name: Lint Go
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16
       - name: Test fixtures
         run: |
           make coin

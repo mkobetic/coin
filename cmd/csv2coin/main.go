@@ -82,7 +82,7 @@ func main() {
 	sort.Stable(transactions)
 
 	for _, t := range transactions {
-		t.Write(os.Stdout, false, false)
+		check.NoError(t.Write(os.Stdout, false, false), "writing transaction")
 		fmt.Fprintln(os.Stdout)
 	}
 }

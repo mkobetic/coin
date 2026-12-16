@@ -133,7 +133,7 @@ func (bs balances) maxWidth(thousandSep bool) int {
 func (bs balances) curWidth() int {
 	var max int
 	for _, b := range bs {
-		if w := len(b.Commodity.Id); w > max {
+		if w := len(b.Id); w > max {
 			max = w
 		}
 	}

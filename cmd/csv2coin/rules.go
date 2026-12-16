@@ -172,7 +172,7 @@ func (rules *Rules) Write(w io.Writer) {
 		src.Write(w)
 	}
 	fmt.Fprintln(w, string(separator))
-	rules.RuleIndex.Write(w)
+	check.NoError(rules.RuleIndex.Write(w), "writing rules")
 }
 
 func ReadRules(r io.Reader) *Rules {

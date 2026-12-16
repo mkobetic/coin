@@ -10,9 +10,9 @@ var (
 	bigPow10s []*big.Int
 	big1      = big.NewInt(1)
 	big10     = big.NewInt(10)
-	big100    = big.NewInt(100)
-	big1000   = big.NewInt(1000)
-	big10000  = big.NewInt(10000)
+	big100    = big.NewInt(100)   //nolint:unused
+	big1000   = big.NewInt(1000)  //nolint:unused
+	big10000  = big.NewInt(10000) //nolint:unused
 )
 
 func init() {

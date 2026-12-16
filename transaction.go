@@ -24,9 +24,8 @@ type Transaction struct {
 
 	Posted time.Time
 
-	currencyId string
-	line       uint
-	file       string
+	line uint
+	file string
 }
 
 var Transactions TransactionsByTime
@@ -200,7 +199,7 @@ func (p *Parser) parseTransaction(fn string) (*Transaction, error) {
 
 func (t *Transaction) String() string {
 	var b strings.Builder
-	t.Write(&b, false, false)
+	_ = t.Write(&b, false, false)
 	return b.String()
 }
 

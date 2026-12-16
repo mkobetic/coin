@@ -65,7 +65,7 @@ export function viewAggregatedRegisterChart(options?: {
       account.commodity.convert(amountFromGroup(group), group.date).toNumber(),
     );
     if (opts.negated) width = -width;
-    return width < 0 ? 0 : width;
+    return Math.max(width, 0);
   };
   dates.forEach((_, i) => {
     let offset = 0;
@@ -76,7 +76,7 @@ export function viewAggregatedRegisterChart(options?: {
       group.account = gs.account;
       offset += group.width;
     });
-    max = max < offset ? offset : max;
+    max = Math.max(max, offset);
   });
 
   const rowHeight = 15,
@@ -97,7 +97,7 @@ export function viewAggregatedRegisterChart(options?: {
 
   var chart = svg
     .append("g")
-    .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
+    .attr("transform", `translate(${margin.left},${margin.top})`);
 
   var x = scaleLinear([0, max], [0, width]).nice();
   var y = scaleTime([State.StartDate, State.EndDate], [0, height]);
@@ -111,7 +111,7 @@ export function viewAggregatedRegisterChart(options?: {
     .data(accountGroups)
     .join("g")
     .attr("class", "layer")
-    .style("fill", (d, i) => z(i));
+    .style("fill", (_, i) => z(i));
 
   // bars
   layer
@@ -122,7 +122,7 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("x", (d) => x(d.offset ?? 0))
     .attr("width", (d) => x(d.width ?? 0))
     .attr("height", rowHeight - 1)
-    .on("click", (e, d) => showDetails(d, !d.account))
+    .on("click", (_, d) => showDetails(d, !d.account))
     .append("title")
     .text((d) => `${d.account?.fullName ?? "Other"} ${amountFromGroup(d)}`);
 
@@ -148,24 +148,24 @@ export function viewAggregatedRegisterChart(options?: {
     .data(accountGroups.map((gs) => gs.account))
     .join("g")
     .attr("class", "legend")
-    .attr("transform", "translate(" + margin.left + ",0)");
+    .attr("transform", `translate(${margin.left},0)`);
 
   var w = x.range()[1] / labels.length;
 
   legend
     .append("rect")
-    .attr("x", (d, i) => w * i)
+    .attr("x", (_, i) => w * i)
     .attr("y", 0)
     .attr("width", w)
     .attr("height", rowHeight - 1)
-    .style("fill", (d, i) => z(i));
+    .style("fill", (_, i) => z(i));
 
   legend
     .append("text")
     .text((a) => labelFromAccount(a))
-    .attr("x", (d, i) => w * i + 10)
+    .attr("x", (_, i) => w * i + 10)
     .attr("y", textOffset)
-    .on("click", (e, d) => {
+    .on("click", (_, d) => {
       if (!d) return;
       State.View.ExcludeSubAccounts.push(d);
       updateView();
