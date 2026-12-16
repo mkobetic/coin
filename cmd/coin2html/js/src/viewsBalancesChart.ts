@@ -1,6 +1,9 @@
-import { stratify, treemap } from "d3-hierarchy";
-import { select } from "d3-selection";
 import { group } from "d3-array";
+import { stratify, treemap } from "d3-hierarchy";
+import { scaleSequential } from "d3-scale";
+import { interpolateBlues } from "d3-scale-chromatic";
+import { select } from "d3-selection";
+import type { AccountBalanceAndTotal } from "./utils";
 import {
   addBalanceDepthInput,
   emptyElement,
@@ -8,9 +11,6 @@ import {
   State,
   updateAccount,
 } from "./views";
-import { scaleSequential } from "d3-scale";
-import { interpolateBlues } from "d3-scale-chromatic";
-import { AccountBalanceAndTotal } from "./utils";
 
 function max(a: number, b: number) {
   return a > b ? a : b;
@@ -33,15 +33,15 @@ export function viewBalancesChart(options?: {
     .parentId(({ account }) =>
       account.parent && account.parent != State.SelectedAccount.parent
         ? account.parent.fullName
-        : undefined
+        : undefined,
     )(account.withAllChildBalances(date));
   // compute the individual node.value that drives the treemap layout
   root = root.sum((a) =>
     max(
       (opts.negated ? -1 : 1) *
         account.commodity.convert(a.balance, date).toNumber(),
-      0
-    )
+      0,
+    ),
   );
 
   const view = select(containerSelector);
@@ -72,7 +72,7 @@ export function viewBalancesChart(options?: {
 
   const color = scaleSequential(
     [0, nodesByDepth.length * 1.5],
-    interpolateBlues
+    interpolateBlues,
   );
 
   const node = svg
@@ -89,7 +89,7 @@ export function viewBalancesChart(options?: {
     .text(({ data }) =>
       data.account.children.length > 0 && !data.balance.isZero
         ? `${data.account.fullName} ${data.total} [ ${data.balance} ]`
-        : `${data.account.fullName} ${data.total}`
+        : `${data.account.fullName} ${data.total}`,
     );
 
   node

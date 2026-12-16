@@ -6,17 +6,24 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/mkobetic/coin"
 )
 
 //go:generate npm --prefix js run build
 
-//go:embed js/dist/head.html
+//go:embed js/head.html
 var htmlHead string
 
-//go:embed js/dist/body.html
+//go:embed js/styles.css
+var stylesCSS string
+
+//go:embed js/body.html
 var htmlBody string
+
+//go:embed js/dist/app.js
+var appJS string
 
 func main() {
 	coin.LoadAll()
@@ -29,7 +36,8 @@ func writeHTML(f io.Writer, log io.Writer) {
 	encoder.SetIndent("", "\t")
 	fmt.Fprintln(f, "<!DOCTYPE html>")
 	fmt.Fprint(f, `<html lang="en">`, "\n")
-	fmt.Fprint(f, htmlHead)
+	head := strings.Replace(htmlHead, "</head>", "<style>\n"+stylesCSS+"\n</style>\n</head>", 1)
+	fmt.Fprintln(f, head)
 	fmt.Fprintln(f, "<body>")
 	fmt.Fprintln(f, `<script type="application/json" id="importedCommodities">`)
 	if err := encoder.Encode(coin.Commodities); err != nil {
@@ -56,6 +64,9 @@ func writeHTML(f io.Writer, log io.Writer) {
 	fmt.Fprintln(f, "</script>")
 	fmt.Fprintf(log, "Transactions: %d\n", len(coin.Transactions))
 
-	fmt.Fprint(f, htmlBody)
+	fmt.Fprintln(f, htmlBody)
+	fmt.Fprintln(f, "<script>")
+	fmt.Fprintln(f, appJS)
+	fmt.Fprintln(f, "</script>")
 	fmt.Fprintln(f, "</body>\n</html>")
 }

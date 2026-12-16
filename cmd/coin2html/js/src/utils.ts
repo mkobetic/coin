@@ -1,5 +1,6 @@
-import { Account, Posting } from "./account";
-import { Amount, Commodity } from "./commodity";
+import type { TimeInterval } from "d3-time";
+import type { Account, Posting } from "./account";
+import { Amount, type Commodity } from "./commodity";
 import { AggregationStyle, State } from "./views";
 
 export function dateToString(date: Date): string {
@@ -40,7 +41,7 @@ export function balanceOrSum(g: PostingGroup) {
 
 export function groupBy(
   postings: Posting[],
-  groupBy: d3.TimeInterval,
+  groupBy: TimeInterval,
   date: (p: Posting) => Date,
   commodity: Commodity,
 ): PostingGroup[] {
@@ -59,7 +60,9 @@ export function groupBy(
     if (!postings || postings.length == 0) {
       postings = [];
     } else {
-      postings.forEach((p) => sum.addIn(p.quantity, date));
+      postings.forEach((p) => {
+        sum.addIn(p.quantity, date);
+      });
       total.addIn(sum, date);
       balance = Amount.clone(last(postings)!.balance);
     }
@@ -117,7 +120,7 @@ function sumAll(
 
 export function groupByWithSubAccounts(
   account: Account,
-  groupKey: d3.TimeInterval,
+  groupKey: TimeInterval,
   maxAccounts: number,
   options?: {
     negated?: boolean;

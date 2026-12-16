@@ -18,3 +18,5 @@ jobs:
           make test-fixtures
       - name: Test typescript
         run: make test-ts
+      - name: Lint typescript
+        run: make lint-ts

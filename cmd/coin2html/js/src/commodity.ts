@@ -50,11 +50,11 @@ export function newConversion(knownPrices: Price[]): Conversion {
 
 export function composeConversions(
   conversion: Conversion,
-  conversion2: Conversion
+  conversion2: Conversion,
 ) {
   if (conversion.steps > 1 || conversion.to != conversion2.from)
     throw new Error(
-      `cannot compose conversions ${conversion.direction} and ${conversion2.direction}`
+      `cannot compose conversions ${conversion.direction} and ${conversion2.direction}`,
     );
   return Object.assign(
     (d: Date) =>
@@ -62,7 +62,7 @@ export function composeConversions(
         conversion.from,
         d,
         conversion(d).value.convertTo(conversion2(d)),
-        ""
+        "",
       ),
     {
       from: conversion.from,
@@ -71,7 +71,7 @@ export function composeConversions(
       conversion,
       conversion2,
       steps: conversion.steps + conversion2.steps,
-    }
+    },
   );
 }
 
@@ -83,7 +83,7 @@ export class Commodity {
     readonly id: string,
     readonly name: string,
     readonly decimals: number,
-    readonly location?: string
+    readonly location?: string,
   ) {}
 
   static find(id: string): Commodity {
@@ -118,7 +118,7 @@ export class Commodity {
   findConversion(to: Commodity): Conversion | undefined {
     function breadthFirstSearch(
       queue: [Commodity, Conversion[]][], // path of conversions in reverse order
-      visited: Set<Commodity> // visited commodities
+      visited: Set<Commodity>, // visited commodities
     ): Conversion[] | undefined {
       while (queue.length > 0) {
         const [commodity, path] = queue.shift()!;
@@ -150,7 +150,7 @@ export class Commodity {
     const conversion = amount.commodity.findConversion(this);
     if (!conversion)
       throw new Error(
-        `Cannot convert ${amount.toString()} to ${this.toString()}`
+        `Cannot convert ${amount.toString()} to ${this.toString()}`,
       );
     const price = conversion(date);
     return amount.convertTo(price);
@@ -166,7 +166,10 @@ export function commodity(strings: TemplateStringsArray): Commodity {
 }
 
 export class Amount {
-  constructor(private value: number, readonly commodity: Commodity) {}
+  constructor(
+    private value: number,
+    readonly commodity: Commodity,
+  ) {}
   static clone(amount: Amount) {
     return new Amount(amount.value, amount.commodity);
   }
@@ -257,7 +260,7 @@ export class Price {
     readonly commodity: Commodity,
     readonly date: Date,
     readonly value: Amount,
-    readonly location?: string
+    readonly location?: string,
   ) {}
   static parse(input: string): Price {
     const parts = input.split(":");
@@ -285,9 +288,9 @@ export class Price {
       this.date,
       new Amount(
         this.value.reciprocal(this.commodity.decimals),
-        this.commodity
+        this.commodity,
       ),
-      this.location
+      this.location,
     );
   }
   get direction() {
@@ -320,7 +323,7 @@ export function loadCommodities(source: string) {
       impCommodity.id,
       impCommodity.name,
       impCommodity.decimals,
-      impCommodity.location
+      impCommodity.location,
     );
     Commodities[commodity.id] = commodity;
   }
@@ -334,14 +337,14 @@ export function loadPrices(source: string) {
       const amount = Amount.parse(imported.value);
       if (amount.toString(false) != imported.value) {
         throw new Error(
-          `Parsed amount "${amount}" doesn't match imported "${imported.value}"`
+          `Parsed amount "${amount}" doesn't match imported "${imported.value}"`,
         );
       }
       const price = new Price(
         commodity,
         new Date(imported.time),
         amount,
-        imported.location
+        imported.location,
       );
       commodity.prices.push(price);
       amount.commodity.prices.push(price.reverse());

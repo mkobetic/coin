@@ -1,8 +1,10 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import {
   Amount,
   Commodities,
+  type Commodity,
   commodity,
-  Commodity,
   composeConversions,
   newConversion,
   Price,
@@ -13,7 +15,7 @@ setupCommodities();
 
 describe("amount", () => {
   const CAD = commodity`CAD`;
-  test.each([
+  const toStringCases: [number, string][] = [
     [0, "0.00 CAD"],
     [1, "0.01 CAD"],
     [-1, "-0.01 CAD"],
@@ -21,12 +23,15 @@ describe("amount", () => {
     [-50, "-0.50 CAD"],
     [123456789, "1,234,567.89 CAD"],
     [-12345678, "-123,456.78 CAD"],
-  ])(`%#: toString %i`, (i, expected) => {
-    const amt = new Amount(i, CAD);
-    expect(amt.toString()).toBe(expected);
-  });
+  ];
+  for (const [idx, [i, expected]] of toStringCases.entries()) {
+    it(`${idx}: toString ${i}`, () => {
+      const amt = new Amount(i, CAD);
+      assert.equal(amt.toString(), expected);
+    });
+  }
 
-  test.each([
+  const parseCases: [string, string][] = [
     ["25.00 CAD", "25.00 CAD"],
     ["25.0 CAD", "25.00 CAD"],
     ["25 CAD", "25.00 CAD"],
@@ -35,54 +40,67 @@ describe("amount", () => {
     ["-0.02834 CAD", "-0.02 CAD"],
     ["25.0330 CAD", "25.03 CAD"],
     ["25,033.5 CAD", "25,033.50 CAD"],
-  ])(`%#: parse %s`, (input, expected) => {
-    expect(Amount.parse(input).toString()).toBe(expected);
-  });
+  ];
+  for (const [idx, [input, expected]] of parseCases.entries()) {
+    it(`${idx}: parse ${input}`, () => {
+      assert.equal(Amount.parse(input).toString(), expected);
+    });
+  }
 
-  test.each([
+  const reciprocalCases: [string, number, number][] = [
     ["4 CAD", 4, 2500],
     ["0.25 CAD", 4, 40000],
     ["4 CAD", 2, 25],
     ["0.25 CAD", 2, 400],
-  ])(`%#: reciprocal %s/%d`, (input, decimals, expected) => {
-    expect(Amount.parse(input).reciprocal(decimals)).toBe(expected);
-  });
+  ];
+  for (const [idx, [input, decimals, expected]] of reciprocalCases.entries()) {
+    it(`${idx}: reciprocal ${input}/${decimals}`, () => {
+      assert.equal(Amount.parse(input).reciprocal(decimals), expected);
+    });
+  }
 });
 
 describe("price", () => {
-  test.each([
-    ["CAD: 0.75 USD @ 2000-01-01"],
-    ["USD: 1.33 CAD @ 2000-01-01"],
-    ["USD: 0.99 EUR @ 2010-01-01"],
-  ])("toString %s", (input) => {
-    const price = Price.parse(input);
-    expect(price.toString()).toBe(input);
-  });
-  test.each([
+  const toStringCases = [
+    "CAD: 0.75 USD @ 2000-01-01",
+    "USD: 1.33 CAD @ 2000-01-01",
+    "USD: 0.99 EUR @ 2010-01-01",
+  ];
+  for (const input of toStringCases) {
+    it(`toString ${input}`, () => {
+      const price = Price.parse(input);
+      assert.equal(price.toString(), input);
+    });
+  }
+
+  const reverseCases: [string, string][] = [
     ["CAD: 0.75 USD", "USD: 1.33 CAD"],
     ["USD: 1.33 CAD", "CAD: 0.75 USD"],
-  ])("reverse %s", (input, expected) => {
-    const price = Price.parse(input);
-    const reversed = price.reverse().toString().split("@")[0].trim();
-    expect(reversed).toBe(expected);
-  });
+  ];
+  for (const [input, expected] of reverseCases) {
+    it(`reverse ${input}`, () => {
+      const price = Price.parse(input);
+      const reversed = price.reverse().toString().split("@")[0].trim();
+      assert.equal(reversed, expected);
+    });
+  }
 });
 
 describe("conversions", () => {
-  test("composition", () => {
+  it("composition", () => {
     const day = new Date("2000-01-01");
     const dayString = day.toISOString().split("T")[0];
     const cu = newConversion([Price.parse(`CAD: 0.75 USD @ ${dayString}`)]);
     const ue = newConversion([Price.parse(`USD: 0.90 EUR @ ${dayString}`)]);
     const ce = composeConversions(cu, ue);
-    expect(ce.direction).toBe("CAD => USD => EUR");
-    expect(ce(day).toString()).toBe("CAD: 0.68 EUR @ 2000-01-01");
-    expect(() => composeConversions(ue, cu)).toThrow();
+    assert.equal(ce.direction, "CAD => USD => EUR");
+    assert.equal(ce(day).toString(), "CAD: 0.68 EUR @ 2000-01-01");
+    assert.throws(() => composeConversions(ue, cu));
 
     const ez = newConversion([Price.parse(`EUR: 25.00 CZK @ ${dayString}`)]);
     const cz = composeConversions(cu, composeConversions(ue, ez));
-    expect(cz.direction).toBe("CAD => USD => EUR => CZK");
-    expect(cz(day).toString()).toBe("CAD: 16.88 CZK @ 2000-01-01");
+    assert.equal(cz.direction, "CAD => USD => EUR => CZK");
+    assert.equal(cz(day).toString(), "CAD: 16.88 CZK @ 2000-01-01");
   });
 
   describe("amount conversions", () => {
@@ -101,7 +119,8 @@ describe("conversions", () => {
       com.prices.push(p);
       com2.prices.push(p.reverse());
     }
-    test.each([
+
+    const addInCases: [number, Commodity, number, Commodity, string][] = [
       [350, CAD, 350, USD, "8.16 CAD"],
       [350, USD, 350, CAD, "6.13 USD"],
       [350, EUR, 350, USD, "6.65 EUR"],
@@ -114,26 +133,41 @@ describe("conversions", () => {
       [3500, CZK, 350, USD, "113.75 CZK"],
       [350, CAD, 3500, CZK, "5.60 CAD"],
       [350, USD, 3500, CZK, "4.90 USD"],
-    ])(`%#: %d %s + %d %s`, (fv, fc, tv, tc, exp) => {
-      expect(new Amount(fv, fc).addIn(new Amount(tv, tc), day).toString()).toBe(
-        exp
-      );
-    });
-    test.each([
+    ];
+    for (const [idx, [fv, fc, tv, tc, exp]] of addInCases.entries()) {
+      it(`${idx}: ${fv} ${fc} + ${tv} ${tc}`, () => {
+        assert.equal(
+          new Amount(fv, fc).addIn(new Amount(tv, tc), day).toString(),
+          exp,
+        );
+      });
+    }
+
+    const convertCases: [Commodity, Commodity, string][] = [
       [CAD, CZK, "17.00 CZK"],
       [USD, CZK, "22.50 CZK"],
       [CZK, USD, "0.04 USD"],
       [CZK, CAD, "0.06 CAD"],
-    ])(`%#: %s -> %s`, (from, to, exp) => {
-      expect(to.convert(new Amount(100, from), day).toString()).toBe(exp);
-    });
-    test.each([
+    ];
+    for (const [idx, [from, to, exp]] of convertCases.entries()) {
+      it(`${idx}: ${from} -> ${to}`, () => {
+        assert.equal(to.convert(new Amount(100, from), day).toString(), exp);
+      });
+    }
+
+    const conversionCases: [Commodity, string[]][] = [
       [CAD, ["CAD => USD", "CAD => EUR", "CAD => EUR => CZK"]],
       [USD, ["USD => CAD", "USD => EUR", "USD => EUR => CZK"]],
       [EUR, ["EUR => USD", "EUR => CZK", "EUR => CAD"]],
       [CZK, ["CZK => EUR", "CZK => EUR => CAD", "CZK => EUR => USD"]],
-    ])(`%#: %s conversions`, (c, exp) => {
-      expect([...c.conversions.values()].map((c) => c.direction)).toEqual(exp);
-    });
+    ];
+    for (const [idx, [c, exp]] of conversionCases.entries()) {
+      it(`${idx}: ${c} conversions`, () => {
+        assert.deepEqual(
+          [...c.conversions.values()].map((conv) => conv.direction),
+          exp,
+        );
+      });
+    }
   });
 });

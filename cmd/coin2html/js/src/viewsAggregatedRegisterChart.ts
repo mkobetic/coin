@@ -1,26 +1,27 @@
-import {
-  Aggregation,
-  State,
-  addAggregateInput,
-  addSubAccountMaxInput,
-  emptyElement,
-  MainView,
-  AggregationStyle,
-  addAggregationStyleInput,
-  showDetails,
-  addExcludedSubAccountsSpan,
-  updateView,
-} from "./views";
-import {
-  groupByWithSubAccounts,
-  PostingGroup,
-  shortenAccountName,
-} from "./utils";
-import { Account } from "./account";
 import { axisLeft, axisTop } from "d3-axis";
 import { scaleLinear, scaleOrdinal, scaleTime } from "d3-scale";
 import { schemeCategory10 } from "d3-scale-chromatic";
 import { select } from "d3-selection";
+import type { TimeInterval } from "d3-time";
+import type { Account } from "./account";
+import {
+  groupByWithSubAccounts,
+  type PostingGroup,
+  shortenAccountName,
+} from "./utils";
+import {
+  Aggregation,
+  AggregationStyle,
+  addAggregateInput,
+  addAggregationStyleInput,
+  addExcludedSubAccountsSpan,
+  addSubAccountMaxInput,
+  emptyElement,
+  MainView,
+  State,
+  showDetails,
+  updateView,
+} from "./views";
 
 export function viewAggregatedRegisterChart(options?: {
   negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
@@ -39,7 +40,7 @@ export function viewAggregatedRegisterChart(options?: {
   addSubAccountMaxInput(containerSelector);
   addExcludedSubAccountsSpan(containerSelector, account);
 
-  const groupKey = Aggregation[State.View.Aggregate] as d3.TimeInterval;
+  const groupKey = Aggregation[State.View.Aggregate] as TimeInterval;
   const dates = groupKey.range(State.StartDate, State.EndDate);
   const maxAccounts = State.View.AggregatedSubAccountMax;
   const accountGroups = groupByWithSubAccounts(
@@ -89,7 +90,7 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("width", "100%")
     .attr("height", height + margin.top + margin.bottom);
 
-  let width =
+  const width =
     Math.max(Math.floor(svg.property("width")?.baseVal.value), 800) -
     margin.left -
     margin.right;
