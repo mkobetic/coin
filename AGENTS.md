@@ -13,7 +13,7 @@ This repository contains two distinct projects that are developed somewhat indep
      - `rex/`: thin `regexp` wrapper supporting composable regexes (`rex.MustCompile`) and named submatch maps (`Match`)
      - `gnucash/`: GnuCash XML v2 parser/model used by `cmd/gc2coin`
    - CLI binaries under `cmd/`:
-     - `cmd/coin`: primary CLI with subcommands `balance` (`bal`, `b`, default), `register` (`reg`, `r`), `accounts` (`acc`, `a`), `commodities` (`com`, `c`), `format` (`fmt`, `f`), `modify` (`mod`, `m`), `tags`, `stats` (`s`), `test` (`t`), and `version` (`ver`, `v`)
+     - `cmd/coin`: primary CLI with subcommands `balance` (`bal`, `b`, default), `register` (`reg`, `r`), `accounts` (`acc`, `a`), `commodities` (`com`, `c`), `dump` (`d`), `format` (`fmt`, `f`), `modify` (`mod`, `m`), `tags`, `stats` (`s`), `test` (`t`), and `version` (`ver`, `v`)
      - `cmd/gc2coin`: GnuCash XML v2 importer
      - `cmd/ofx2coin`: OFX/QFX importer
      - `cmd/csv2coin`: CSV importer
@@ -29,7 +29,7 @@ This repository contains two distinct projects that are developed somewhat indep
 - **JS/TS-only changes**: Work inside `cmd/coin2html/js/` following [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md). Run tests and linters directly via `npm --prefix cmd/coin2html/js` without rebuilding Go binaries during iteration.
 - **Cross-boundary / Integration changes**:
   - The contract between `cmd/coin2html/main.go` and `cmd/coin2html/js/` consists of:
-    1. Four `<script type="application/json">` elements (`#importedCommodities`, `#importedPrices`, `#importedAccounts`, `#importedTransactions`) serialized by Go and parsed by `cmd/coin2html/js/src/ui.ts`.
+    1. One `<script type="application/json" data-encoding="gzip+base64" id="importedJournal">` element containing the `coin.Journal` JSON (`{ commodities, prices, accounts, transactions }`, identical to `coin dump`) serialized by Go and loaded via `loadJournal()` in `cmd/coin2html/js/src/ui.ts`.
     2. Static templates/styles (`cmd/coin2html/js/head.html`, `styles.css`, `body.html`) and the bundled JS file (`cmd/coin2html/js/dist/app.js`, produced by `npm --prefix cmd/coin2html/js run build` or `go generate ./cmd/coin2html`) embedded via `//go:embed` and assembled into the final HTML page by `cmd/coin2html/main.go`.
   - Follow [`.agents/skills/coin2html-bundle/SKILL.md`](.agents/skills/coin2html-bundle/SKILL.md) when updating the embedded bundle or regenerating `examples/yearly/viewer/index.html`.
   - When a task spans both Go and JS/TS, keep changes modular or delegate the `cmd/coin2html/js` work to a subagent scoped to `cmd/coin2html/js/`.

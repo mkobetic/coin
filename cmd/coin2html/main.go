@@ -56,27 +56,19 @@ func writeCompressedJSON(f io.Writer, id string, v any) error {
 }
 
 func writeHTML(f io.Writer, log io.Writer) {
+	j := coin.CurrentJournal()
 	fmt.Fprintln(f, "<!DOCTYPE html>")
 	fmt.Fprint(f, `<html lang="en">`, "\n")
 	head := strings.Replace(htmlHead, "</head>", "<style>\n"+stylesCSS+"\n</style>\n</head>", 1)
 	fmt.Fprintln(f, head)
 	fmt.Fprintln(f, "<body>")
-	if err := writeCompressedJSON(f, "importedCommodities", coin.Commodities); err != nil {
+	if err := writeCompressedJSON(f, "importedJournal", j); err != nil {
 		fmt.Fprint(log, err.Error())
 	}
-	fmt.Fprintf(log, "Commodities: %d\n", len(coin.Commodities))
-	if err := writeCompressedJSON(f, "importedPrices", coin.Prices); err != nil {
-		fmt.Fprint(log, err.Error())
-	}
-	fmt.Fprintf(log, "Prices: %d\n", len(coin.Prices))
-	if err := writeCompressedJSON(f, "importedAccounts", coin.AccountsByName); err != nil {
-		fmt.Fprint(log, err.Error())
-	}
-	fmt.Fprintf(log, "Accounts: %d\n", len(coin.AccountsByName))
-	if err := writeCompressedJSON(f, "importedTransactions", coin.Transactions); err != nil {
-		fmt.Fprint(log, err.Error())
-	}
-	fmt.Fprintf(log, "Transactions: %d\n", len(coin.Transactions))
+	fmt.Fprintf(log, "Commodities: %d\n", len(j.Commodities))
+	fmt.Fprintf(log, "Prices: %d\n", len(j.Prices))
+	fmt.Fprintf(log, "Accounts: %d\n", len(j.Accounts))
+	fmt.Fprintf(log, "Transactions: %d\n", len(j.Transactions))
 
 	fmt.Fprintln(f, htmlBody)
 	fmt.Fprintln(f, "<script>")

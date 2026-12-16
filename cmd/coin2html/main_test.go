@@ -71,32 +71,33 @@ account Expenses:Food
 	assert.False(t, strings.Contains(appJS, "</script>"), "bundled JS must not contain literal </script>")
 	assert.True(t, strings.HasSuffix(html, "</body>\n</html>\n"))
 
-	// Verify embedded JSON blocks match the Go -> JS viewer contract
-	var commodities map[string]map[string]interface{}
-	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedCommodities"), &commodities))
-	assert.Equal(t, len(commodities), 2)
-	assert.Equal(t, commodities["CAD"]["id"], "CAD")
-	assert.Equal(t, commodities["USD"]["decimals"], float64(2))
+	// Verify embedded JSON block matches the Go -> JS viewer Journal contract
+	var journal struct {
+		Commodities  map[string]map[string]interface{} `json:"commodities"`
+		Prices       []map[string]interface{}          `json:"prices"`
+		Accounts     map[string]map[string]interface{} `json:"accounts"`
+		Transactions []map[string]interface{}          `json:"transactions"`
+	}
+	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedJournal"), &journal))
 
-	var prices []map[string]interface{}
-	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedPrices"), &prices))
-	assert.Equal(t, len(prices), 1)
-	assert.Equal(t, prices[0]["commodity"], "USD")
-	assert.Equal(t, prices[0]["currency"], "CAD")
-	assert.Equal(t, prices[0]["value"], "1.30 CAD")
+	assert.Equal(t, len(journal.Commodities), 2)
+	assert.Equal(t, journal.Commodities["CAD"]["id"], "CAD")
+	assert.Equal(t, journal.Commodities["USD"]["decimals"], float64(2))
 
-	var accounts map[string]map[string]interface{}
-	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedAccounts"), &accounts))
-	assert.NotNil(t, accounts["Assets:Bank"])
-	assert.Equal(t, accounts["Assets:Bank"]["parent"], "Assets")
-	assert.Equal(t, accounts["Assets:Bank"]["commodity"], "CAD")
+	assert.Equal(t, len(journal.Prices), 1)
+	assert.Equal(t, journal.Prices[0]["commodity"], "USD")
+	assert.Equal(t, journal.Prices[0]["currency"], "CAD")
+	assert.Equal(t, journal.Prices[0]["value"], "1.30 CAD")
 
-	var transactions []map[string]interface{}
-	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedTransactions"), &transactions))
-	assert.Equal(t, len(transactions), 1)
-	assert.Equal(t, transactions[0]["description"], "Grocery Store")
-	assert.Equal(t, transactions[0]["code"], "101")
-	assert.Equal(t, transactions[0]["posted"], "2020/01/10")
+	assert.NotNil(t, journal.Accounts["Assets:Bank"])
+	assert.Equal(t, journal.Accounts["Assets:Bank"]["description"], "Checking")
+	assert.Equal(t, journal.Accounts["Assets:Bank"]["parent"], "Assets")
+	assert.Equal(t, journal.Accounts["Assets:Bank"]["commodity"], "CAD")
+
+	assert.Equal(t, len(journal.Transactions), 1)
+	assert.Equal(t, journal.Transactions[0]["description"], "Grocery Store")
+	assert.Equal(t, journal.Transactions[0]["code"], "101")
+	assert.Equal(t, journal.Transactions[0]["posted"], "2020/01/10")
 
 	// Verify stderr summary log
 	log := logBuf.String()
