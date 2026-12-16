@@ -100,4 +100,5 @@ This repository contains two distinct projects that are developed somewhat indep
   ```sh
   make setup
   ```
+- **PR summaries**: Write PR descriptions/summaries to `PR.md` at the repository root (listed in `.gitignore`).
 
