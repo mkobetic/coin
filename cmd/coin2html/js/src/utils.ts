@@ -7,6 +7,22 @@ export function dateToString(date: Date): string {
   return date.toISOString().split("T")[0];
 }
 
+export async function decodeImportedData(
+  text: string,
+  encoding?: string,
+): Promise<string> {
+  if (!encoding) return text;
+  if (encoding !== "gzip+base64") {
+    throw new Error(`Unsupported imported data encoding: ${encoding}`);
+  }
+  const binary = atob(text.trim());
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
 export function trimToDateRange(postings: Posting[], start: Date, end: Date) {
   const from = postings.findIndex((p) => p.transaction.posted >= start);
   if (from < 0) return [];

@@ -9,7 +9,7 @@ import {
   Roots,
 } from "./account";
 import { loadCommodities, loadPrices } from "./commodity";
-import { dateToString } from "./utils";
+import { dateToString, decodeImportedData } from "./utils";
 import {
   EndDateInput,
   RootAccountSelect,
@@ -22,18 +22,24 @@ import {
   Views,
 } from "./views";
 
-function getImportedData(id: string): string {
+async function getImportedData(id: string): Promise<string> {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing imported data element #${id}`);
-  return el.textContent ?? "";
+  return decodeImportedData(el.textContent ?? "", el.dataset.encoding);
 }
 
-function initializeUI() {
+async function initializeUI() {
   // Need to load before initializing the UI state.
-  loadCommodities(getImportedData("importedCommodities"));
-  loadPrices(getImportedData("importedPrices"));
-  loadAccounts(getImportedData("importedAccounts"));
-  loadTransactions(getImportedData("importedTransactions"));
+  const [commodities, prices, accounts, transactions] = await Promise.all([
+    getImportedData("importedCommodities"),
+    getImportedData("importedPrices"),
+    getImportedData("importedAccounts"),
+    getImportedData("importedTransactions"),
+  ]);
+  loadCommodities(commodities);
+  loadPrices(prices);
+  loadAccounts(accounts);
+  loadTransactions(transactions);
   State.SelectedAccount = Accounts.Assets;
   State.SelectedView = Object.keys(Views.Assets)[0];
   State.StartDate = MinDate;

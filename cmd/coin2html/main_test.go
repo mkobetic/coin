@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,12 +15,19 @@ import (
 	"github.com/mkobetic/coin/assert"
 )
 
-func extractScriptJSON(t *testing.T, html, id string) string {
+func extractScriptJSON(t *testing.T, html, id string) []byte {
 	t.Helper()
-	re := regexp.MustCompile(`(?s)<script type="application/json" id="` + id + `">\n(.*?)\n</script>`)
+	re := regexp.MustCompile(`(?s)<script type="application/json" data-encoding="gzip\+base64" id="` + id + `">\n(.*?)\n</script>`)
 	m := re.FindStringSubmatch(html)
-	assert.True(t, len(m) == 2, "missing script block %s", id)
-	return m[1]
+	assert.True(t, len(m) == 2, "missing compressed script block %s", id)
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(m[1]))
+	assert.NoError(t, err)
+	gz, err := gzip.NewReader(bytes.NewReader(raw))
+	assert.NoError(t, err)
+	defer gz.Close()
+	data, err := io.ReadAll(gz)
+	assert.NoError(t, err)
+	return data
 }
 
 func TestWriteHTML(t *testing.T) {
@@ -63,26 +73,26 @@ account Expenses:Food
 
 	// Verify embedded JSON blocks match the Go -> JS viewer contract
 	var commodities map[string]map[string]interface{}
-	assert.NoError(t, json.Unmarshal([]byte(extractScriptJSON(t, html, "importedCommodities")), &commodities))
+	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedCommodities"), &commodities))
 	assert.Equal(t, len(commodities), 2)
 	assert.Equal(t, commodities["CAD"]["id"], "CAD")
 	assert.Equal(t, commodities["USD"]["decimals"], float64(2))
 
 	var prices []map[string]interface{}
-	assert.NoError(t, json.Unmarshal([]byte(extractScriptJSON(t, html, "importedPrices")), &prices))
+	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedPrices"), &prices))
 	assert.Equal(t, len(prices), 1)
 	assert.Equal(t, prices[0]["commodity"], "USD")
 	assert.Equal(t, prices[0]["currency"], "CAD")
 	assert.Equal(t, prices[0]["value"], "1.30 CAD")
 
 	var accounts map[string]map[string]interface{}
-	assert.NoError(t, json.Unmarshal([]byte(extractScriptJSON(t, html, "importedAccounts")), &accounts))
+	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedAccounts"), &accounts))
 	assert.NotNil(t, accounts["Assets:Bank"])
 	assert.Equal(t, accounts["Assets:Bank"]["parent"], "Assets")
 	assert.Equal(t, accounts["Assets:Bank"]["commodity"], "CAD")
 
 	var transactions []map[string]interface{}
-	assert.NoError(t, json.Unmarshal([]byte(extractScriptJSON(t, html, "importedTransactions")), &transactions))
+	assert.NoError(t, json.Unmarshal(extractScriptJSON(t, html, "importedTransactions"), &transactions))
 	assert.Equal(t, len(transactions), 1)
 	assert.Equal(t, transactions[0]["description"], "Grocery Store")
 	assert.Equal(t, transactions[0]["code"], "101")
