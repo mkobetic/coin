@@ -7,9 +7,13 @@
 This repository contains two distinct projects that are developed somewhat independently and coupled only through a narrow build and JSON data boundary:
 
 1. **Main Go Project (Repository Root & `cmd/*`)**
-   - Module `github.com/mkobetic/coin`: core accounting domain, parser, and ledger engine at the repository root, plus internal packages (`assert/`, `check/`, `gnucash/`, `rex/`).
+   - Module `github.com/mkobetic/coin` (Go 1.24): core accounting domain, parser, and ledger engine at the repository root, plus internal packages:
+     - `assert/`: lightweight unit-test assertion helpers (`Equal`, `EqualStrings`, `NoError`, `True`, `False`, `NotNil`) used by `*_test.go`
+     - `check/` & `check/warn/`: fatal CLI/parser assertions (`check.If`, `check.NoError` exit with status 1) and warning helpers
+     - `rex/`: thin `regexp` wrapper supporting composable regexes (`rex.MustCompile`) and named submatch maps (`Match`)
+     - `gnucash/`: GnuCash XML v2 parser/model used by `cmd/gc2coin`
    - CLI binaries under `cmd/`:
-     - `cmd/coin`: primary CLI (`balance`, `register`, `accounts`, `commodities`, `stats`, `format`, `test`, etc.)
+     - `cmd/coin`: primary CLI with subcommands `balance` (`bal`, `b`, default), `register` (`reg`, `r`), `accounts` (`acc`, `a`), `commodities` (`com`, `c`), `format` (`fmt`, `f`), `modify` (`mod`, `m`), `tags`, `stats` (`s`), `test` (`t`), and `version` (`ver`, `v`)
      - `cmd/gc2coin`: GnuCash XML v2 importer
      - `cmd/ofx2coin`: OFX/QFX importer
      - `cmd/csv2coin`: CSV importer
@@ -21,41 +25,65 @@ This repository contains two distinct projects that are developed somewhat indep
 
 ### Boundary & Independent Development Guidelines
 
-- **Go-only changes**: Work directly in the root package and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/body.html` and `head.html` to exist for `//go:embed` in `cmd/coin2html`.
+- **Go-only changes**: Work directly in the root package and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/head.html` and `dist/body.html` to exist for `//go:embed` in `cmd/coin2html`.
 - **JS/TS-only changes**: Work inside `cmd/coin2html/js/` following [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md). Run Jest tests and linters directly via `npm --prefix cmd/coin2html/js` without rebuilding Go binaries during iteration.
 - **Cross-boundary / Integration changes**:
   - The contract between `cmd/coin2html/main.go` and `cmd/coin2html/js/` consists of:
     1. Four `<script type="application/json">` elements (`#importedCommodities`, `#importedPrices`, `#importedAccounts`, `#importedTransactions`) serialized by Go and parsed by `cmd/coin2html/js/src/ui.ts`.
     2. Two bundled HTML fragments (`cmd/coin2html/js/dist/head.html` and `cmd/coin2html/js/dist/body.html`) produced by `npm --prefix cmd/coin2html/js run build` (or `go generate ./cmd/coin2html`) and embedded via `//go:embed` in `cmd/coin2html/main.go`.
+  - Follow [`.agents/skills/coin2html-bundle/SKILL.md`](.agents/skills/coin2html-bundle/SKILL.md) when updating the embedded bundle or regenerating `examples/yearly/viewer/index.html`.
   - When a task spans both Go and JS/TS, keep changes modular or delegate the `cmd/coin2html/js` work to a subagent scoped to `cmd/coin2html/js/`.
 
 ---
 
 ## Go Project Conventions & Domain Invariants
 
-- **Minimal dependencies & static builds**: All Go builds and tests run with `CGO_ENABLED=0`. Avoid introducing new external Go dependencies unless explicitly requested.
-- **Fixed-point `Amount` arithmetic (`amount.go`)**:
+- **Minimal dependencies & static builds**: All Go builds and tests run with `CGO_ENABLED=0`. Avoid introducing new external Go dependencies unless explicitly requested; use the existing `assert` package in unit tests.
+- **Fixed-point `Amount` arithmetic & formatting (`amount.go`)**:
   - `Amount` is implemented as `big.Int` paired with a `Commodity`.
   - Precision (decimal places) is strictly dictated by the `Commodity` (`commodity.Decimals`), never inferred from amount literals.
   - Computations truncate to the commodity's decimal places at every step.
-- **Strict upfront definitions (`coin.go`, `account.go`, `commodity.go`)**:
-  - Accounts and commodities are never inferred; `accounts.coin` and `commodities.coin` are loaded first from `$COINDB`.
-  - Accounts are single-commodity.
+  - `Amount` implements `fmt.Formatter`: `%f`/`%a` prints plain fixed-point numbers, `%d` prints with comma thousands separators (used by the `-ts` CLI flag), and `%#v` prints the internal rational representation. Input parsing (`AmountREX`) accepts optional comma thousands separators (e.g. `1,000.00 CAD`).
+- **Strict upfront definitions & global ledger state (`coin.go`, `account.go`, `commodity.go`)**:
+  - Accounts and commodities are never inferred; `LoadAll()` loads `commodities.coin`, prices (`prices.coin` or `*.prices`), `accounts.coin`, and transaction `*.coin` files from `$COINDB`, then runs `ResolveAll()` (`ResolvePrices`, `ResolveAccounts`, `ResolveTransactions`).
+  - Ledger state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state (or clean up via helpers like `DropTransactions()`).
+  - Accounts are single-commodity. Account patterns support shortened paths and `::` wildcards (`ToRegex`, `MustFindAccount`).
   - Commodity names have strict character rules (no whitespace, no prefix symbols like `$10`) so quoting is never needed.
 - **Source locations (`Location()`)**:
-  - All parsed ledger entities (`Account`, `Commodity`, `Transaction`, `Posting`, `Price`) record their `file:line` origin via `Location()` to support editor navigation and diagnostics. Preserve location tracking when modifying parsers or AST structs.
+  - Top-level parsed ledger entities (`Account`, `Commodity`, `Transaction`, `Price`, `Include`, `Test`) record their `file:line` origin via `Location()` to support editor navigation and diagnostics (`Posting` refers to `Transaction.Location()`). Preserve location tracking when modifying parsers or AST structs.
+- **`cmd/coin` subcommand pattern (`cmd/coin/main.go`)**:
+  - Subcommands register aliases in `init()` and implement the `command` interface (`newCommand`, `init`, `execute(io.Writer)`).
+  - Keep `execute(io.Writer)` writing only to its `io.Writer` and keep `newCommand` returning a fresh struct with its own `flag.FlagSet` so `coin test` can invoke subcommands repeatedly against an already-loaded ledger.
 
-## Go Commands (from Repository Root)
+## CLI Fixture Tests (`tests/**/*.test`)
 
+- End-to-end CLI tests live under `tests/cmd/<subcommand>/*.test` and are executed by `cmd/coin/test.go`.
+- Each `.test` file is a valid `.coin` ledger (and may `include` shared fixtures such as `tests/cmd/reg/basic.coin`) containing `test <subcommand> [args...]` ... `end test` blocks.
+- **Auto-populating expected output**: If a `test ...` / `end test` block has an empty body, running `coin test <file>` writes the command's actual output into the `.test` file in place. Always review the resulting diff before committing.
+- **Watch output for `FAIL`**: `coin test` prints `FAIL <file:line> <cmd>` with a unified diff on mismatches, but does not always exit non-zero—always check command output to verify every file reports `OK`.
+- **Rebuild before running fixtures**: `make test-fixtures` invokes `$(go env GOPATH)/bin/coin test`, so always run `make coin` first after Go changes.
+
+## Commands (from Repository Root)
+
+- **Run all test suites (Go + CLI fixtures + TypeScript, matching `.github/workflows/test.yaml`)**:
+  ```sh
+  make coin && make test
+  ```
 - **Run Go unit tests**:
   ```sh
   make test-go
   # or directly (once cmd/coin2html/js/dist/* exists):
   CGO_ENABLED=0 go test ./...
   ```
-- **Run CLI fixture tests** (`tests/*.test`):
+- **Run CLI fixture tests** (`tests/**/*.test`):
   ```sh
   make coin && make test-fixtures
+  # or a single fixture file with per-test output:
+  $(go env GOPATH)/bin/coin test -v tests/cmd/bal/basic.test
+  ```
+- **Run JS/TS tests**:
+  ```sh
+  make test-ts
   ```
 - **Build all binaries**:
   ```sh
@@ -65,5 +93,9 @@ This repository contains two distinct projects that are developed somewhat indep
   ```sh
   make fmt
   make lint
+  ```
+- **Initial dev setup (JS deps + `golangci-lint`)**:
+  ```sh
+  make setup
   ```
 

@@ -74,24 +74,26 @@ func main() {
 	})
 
 	// Assume prices are sorted by date
-	var year int
-	if *yearly {
-		year := coin.Prices[0].Time.Year()
-		f, done = next(strconv.Itoa(year) + coin.PricesExtension)
-		defer done()
-	} else {
-		f, done = next(coin.PricesFilename)
-		defer done()
-	}
-	for _, p := range coin.Prices {
-		if *yearly && p.Time.Year() != year {
-			year = p.Time.Year()
+	if len(coin.Prices) > 0 {
+		var year int
+		if *yearly {
+			year = coin.Prices[0].Time.Year()
 			f, done = next(strconv.Itoa(year) + coin.PricesExtension)
 			defer done()
+		} else {
+			f, done = next(coin.PricesFilename)
+			defer done()
 		}
-		err := p.Write(f, *ledger)
-		if err != nil {
-			panic(err)
+		for _, p := range coin.Prices {
+			if *yearly && p.Time.Year() != year {
+				year = p.Time.Year()
+				f, done = next(strconv.Itoa(year) + coin.PricesExtension)
+				defer done()
+			}
+			err := p.Write(f, *ledger)
+			if err != nil {
+				panic(err)
+			}
 		}
 	}
 
@@ -108,27 +110,30 @@ func main() {
 		}
 	})
 
-	if *yearly {
-		year := coin.Transactions[0].Posted.Year()
-		f, done = next(strconv.Itoa(year) + coin.TransactionsExtension)
-		defer done()
-	} else {
-		f, done = next(coin.TransactionsFilename)
-		defer done()
-	}
-	for _, p := range coin.Transactions {
-		if *yearly && p.Posted.Year() != year {
-			year = p.Posted.Year()
+	if len(coin.Transactions) > 0 {
+		var year int
+		if *yearly {
+			year = coin.Transactions[0].Posted.Year()
 			f, done = next(strconv.Itoa(year) + coin.TransactionsExtension)
 			defer done()
+		} else {
+			f, done = next(coin.TransactionsFilename)
+			defer done()
 		}
-		err := p.Write(f, *ledger, false)
-		if err != nil {
-			panic(err)
-		}
-		_, err = io.WriteString(f, "\n")
-		if err != nil {
-			panic(err)
+		for _, p := range coin.Transactions {
+			if *yearly && p.Posted.Year() != year {
+				year = p.Posted.Year()
+				f, done = next(strconv.Itoa(year) + coin.TransactionsExtension)
+				defer done()
+			}
+			err := p.Write(f, *ledger, false)
+			if err != nil {
+				panic(err)
+			}
+			_, err = io.WriteString(f, "\n")
+			if err != nil {
+				panic(err)
+			}
 		}
 	}
 

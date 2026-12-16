@@ -213,19 +213,19 @@ func (c *Commodity) convert(amount *Amount, c2 *Commodity, previous []*Commodity
 	}
 	// Does c2 have prices in c currency?
 	prices := c2.Prices[c]
-	if prices != nil {
+	if len(prices) > 0 {
 		p := prices[0]
-		val := amount.Times(p.Value)
+		val := p.Value.Times(amount)
 		return val, nil
 	}
 	// Otherwise try to follow each c2 price currency
 	for c3, prices := range c2.Prices {
 		// Check if we tried this currency before to avoid cycles
-		if c3.includedIn(previous) {
+		if len(prices) == 0 || c3.includedIn(previous) {
 			continue
 		}
 		p := prices[0]
-		val2 := amount.Times(p.Value)
+		val2 := p.Value.Times(amount)
 		val3, err := c.convert(val2, c3, append(previous, c2))
 		if err == nil {
 			return val3, nil

@@ -152,3 +152,46 @@ func Test_TransactionsByTimeDay(t *testing.T) {
 		check(t, transactions[10].Posted.AddDate(0, 0, 10), 0)
 	})
 }
+
+func Test_TransactionsByTimeFindEqual(t *testing.T) {
+	c := &Commodity{Id: "CAD", Decimals: 2}
+	a1 := accountFromName("Assets:Bank")
+	a2 := accountFromName("Expenses:Food")
+	day := MustParseDate("2020/05/01")
+
+	existing := &Transaction{
+		Posted:      day,
+		Description: "existing",
+		file:        "2020.coin",
+		line:        42,
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-10.00", c)},
+			{Account: a2, Quantity: MustParseAmount("10.00", c)},
+		},
+	}
+	query := &Transaction{
+		Posted:      day,
+		Description: "imported",
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-10.00", c)},
+			{Account: a2, Quantity: MustParseAmount("10.00", c)},
+		},
+	}
+
+	ts := TransactionsByTime{existing}
+	found := ts.FindEqual(query)
+	assert.True(t, found == existing, "FindEqual should return the existing slice element, not the query argument")
+	assert.Equal(t, found.Location(), "2020.coin:42")
+	assert.True(t, ts.Includes(query))
+
+	other := &Transaction{
+		Posted:      day,
+		Description: "different amount",
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-20.00", c)},
+			{Account: a2, Quantity: MustParseAmount("20.00", c)},
+		},
+	}
+	assert.True(t, ts.FindEqual(other) == nil)
+	assert.False(t, ts.Includes(other))
+}

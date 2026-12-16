@@ -47,6 +47,19 @@ var (
 	GoVersion string // Go version used to build
 )
 
+// Reset clears all loaded ledger state so tests and repeated runs start cleanly.
+func Reset() {
+	DefaultCommodityId = "CAD"
+	Commodities = map[string]*Commodity{}
+	CommoditiesBySymbol = map[string]*Commodity{}
+	Prices = nil
+	AccountsByName = map[string]*Account{}
+	Root = nil
+	Unbalanced = nil
+	Transactions = nil
+	Tests = nil
+}
+
 func DefaultCommodity() *Commodity {
 	return MustFindCommodity(DefaultCommodityId, "default commodity")
 }
@@ -293,10 +306,11 @@ func MustFindAccount(pattern string) *Account {
 	if len(as) == 1 {
 		return as[0]
 	}
-	parent := as[0].FullName
+	parent := as[0].FullName + ":"
 	all := true
 	for _, a := range as[1:] {
-		if all = all && strings.HasPrefix(a.FullName, parent); all {
+		if !strings.HasPrefix(a.FullName, parent) {
+			all = false
 			break
 		}
 	}
