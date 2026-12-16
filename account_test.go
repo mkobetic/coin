@@ -1,7 +1,6 @@
 package coin
 
 import (
-	"bytes"
 	"math/big"
 	"strings"
 	"testing"
@@ -21,31 +20,6 @@ func Test_AccountFromName(t *testing.T) {
 		assert.Equal(t, a.Name, f.name)
 		assert.Equal(t, a.ParentName(), f.parent)
 	}
-}
-
-func Test_ParseAccount(t *testing.T) {
-	r := strings.NewReader(`
-account Assets:Investments:IVL:US
-	note Investorline
-	commodity USD
-	closed 2000/10/01
-	ofx_bankid 200000100
-	ofx_acctid 500766075509175102
-`)
-	p := NewParser(r)
-	i, err := p.Next("")
-	assert.NoError(t, err)
-	a, ok := i.(*Account)
-	assert.Equal(t, ok, true)
-	assert.Equal(t, a.Name, "US")
-	assert.Equal(t, a.FullName, "Assets:Investments:IVL:US")
-	assert.Equal(t, a.ParentName(), "Assets:Investments:IVL")
-	assert.Equal(t, a.CommodityId, "USD")
-	assert.Equal(t, a.Description, "Investorline")
-	assert.Equal(t, a.OFXAcctId, "500766075509175102")
-	assert.Equal(t, a.OFXBankId, "200000100")
-	assert.True(t, a.IsClosed())
-	assert.Equal(t, "2000/10/01", a.Closed.Format(DateFormat))
 }
 
 func Test_Postings(t *testing.T) {
@@ -101,48 +75,11 @@ func newPosting(date string, a *Account) *Posting {
 	}
 }
 
-func Test_AccountWriteRoundTripAndParseErrors(t *testing.T) {
-	cFund := &Commodity{Id: "NBC814", Decimals: 4}
-	a := &Account{
-		Name:        "Fund",
-		FullName:    "Assets:Fund",
-		Description: "Index fund",
-		CommodityId: "NBC814",
-		Commodity:   cFund,
-		Closed:      MustParseDate("2021/05/01"),
-		OFXBankId:   "123",
-		OFXAcctId:   "456789",
-		CSVAcctId:   "csv1",
-	}
-
-	// Write with ledger=false and re-parse
-	var buf bytes.Buffer
-	assert.NoError(t, a.Write(&buf, false))
-	p := NewParser(&buf)
-	i, err := p.Next("accounts.coin")
-	assert.NoError(t, err)
-	got := i.(*Account)
-	assert.Equal(t, got.FullName, a.FullName)
-	assert.Equal(t, got.Description, a.Description)
-	assert.Equal(t, got.CommodityId, a.CommodityId)
-	assert.Equal(t, got.Closed.Format(DateFormat), "2021/05/01")
-	assert.Equal(t, got.OFXBankId, "123")
-	assert.Equal(t, got.OFXAcctId, "456789")
-	assert.Equal(t, got.CSVAcctId, "csv1")
-	assert.Equal(t, got.Location(), "accounts.coin:1")
-	assert.Equal(t, a.Location(), "")
-
-	// Write with ledger=true omits OFX/CSV directives and quotes commodity
-	buf.Reset()
-	assert.NoError(t, a.Write(&buf, true))
-	out := buf.String()
-	assert.True(t, strings.Contains(out, `commodity "NBC814"`))
-	assert.False(t, strings.Contains(out, "ofx_bankid"))
-	assert.False(t, strings.Contains(out, "ofx_acctid"))
-	assert.False(t, strings.Contains(out, "csv_acctid"))
+func Test_AccountParseErrorsAndLocation(t *testing.T) {
+	assert.Equal(t, (&Account{FullName: "Assets"}).Location(), "")
 
 	// Unrecognized line in account body returns error
-	_, err = NewParser(strings.NewReader("account Assets:Bad\n  bogus 123\n")).Next("bad.coin")
+	_, err := NewParser(strings.NewReader("account Assets:Bad\n  bogus 123\n")).Next("bad.coin")
 	assert.True(t, err != nil)
 }
 

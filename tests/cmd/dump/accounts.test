@@ -1,0 +1,71 @@
+commodity CAD
+  format 1.00 CAD
+  default
+
+commodity USD
+  format 1.00 USD
+
+account Assets:Investments:IVL:US
+  note Investorline
+  commodity USD
+  closed 2000/10/01
+
+account Expenses:Food
+  note Groceries & Dining
+
+test dump -a
+{
+	"Assets": {
+		"commodity": "CAD",
+		"fullName": "Assets",
+		"name": "Assets",
+		"parent": "Root"
+	},
+	"Assets:Investments": {
+		"commodity": "CAD",
+		"fullName": "Assets:Investments",
+		"name": "Investments",
+		"parent": "Assets"
+	},
+	"Assets:Investments:IVL": {
+		"commodity": "CAD",
+		"fullName": "Assets:Investments:IVL",
+		"name": "IVL",
+		"parent": "Assets:Investments"
+	},
+	"Assets:Investments:IVL:US": {
+		"closed": "2000/10/01",
+		"commodity": "USD",
+		"description": "Investorline",
+		"fullName": "Assets:Investments:IVL:US",
+		"location": "tests/cmd/dump/accounts.test:8",
+		"name": "US",
+		"parent": "Assets:Investments:IVL"
+	},
+	"Expenses": {
+		"commodity": "CAD",
+		"fullName": "Expenses",
+		"name": "Expenses",
+		"parent": "Root"
+	},
+	"Expenses:Food": {
+		"commodity": "CAD",
+		"description": "Groceries & Dining",
+		"fullName": "Expenses:Food",
+		"location": "tests/cmd/dump/accounts.test:13",
+		"name": "Food",
+		"parent": "Expenses"
+	},
+	"Root": {
+		"commodity": "CAD",
+		"fullName": "Root",
+		"name": "Root"
+	},
+	"Unbalanced": {
+		"commodity": "CAD",
+		"fullName": "Unbalanced",
+		"name": "Unbalanced",
+		"parent": "Root"
+	}
+}
+end test

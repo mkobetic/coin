@@ -1,0 +1,39 @@
+commodity CAD
+  format 1.00 CAD
+  default
+
+commodity NBC814
+  format 1.0000 NBC814
+
+account Assets:Fund
+  note Index fund
+  commodity NBC814
+  closed 2021/05/01
+  ofx_bankid 123
+  ofx_acctid 456789
+  csv_acctid csv1
+
+test fmt -a
+account Assets
+  commodity CAD
+
+account Assets:Fund
+  note Index fund
+  commodity NBC814
+  closed 2021/05/01
+  ofx_bankid 123
+  ofx_acctid 456789
+  csv_acctid csv1
+
+end test
+
+test fmt -a -ledger
+account Assets
+  commodity CAD
+
+account Assets:Fund
+  note Index fund
+  commodity "NBC814"
+  closed 2021/05/01
+
+end test

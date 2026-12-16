@@ -1,0 +1,37 @@
+commodity CAD
+  format 1.00 CAD
+  default
+
+commodity TDB162
+  format 1.0000 TDB162
+
+; out-of-order dates verify ResolvePrices sorts chronologically
+P 1988/08/30 TDB162 1,009.45 CAD
+P 1988/06/29 TDB162 9.69 CAD
+P 1988/07/28 TDB162 9.58 CAD
+
+test dump -p
+[
+	{
+		"commodity": "TDB162",
+		"currency": "CAD",
+		"location": "tests/cmd/dump/prices.test:10",
+		"time": "1988/06/29",
+		"value": "9.69 CAD"
+	},
+	{
+		"commodity": "TDB162",
+		"currency": "CAD",
+		"location": "tests/cmd/dump/prices.test:11",
+		"time": "1988/07/28",
+		"value": "9.58 CAD"
+	},
+	{
+		"commodity": "TDB162",
+		"currency": "CAD",
+		"location": "tests/cmd/dump/prices.test:9",
+		"time": "1988/08/30",
+		"value": "1009.45 CAD"
+	}
+]
+end test

@@ -1,0 +1,145 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+commodity USD
+  note US Dollar
+  format 1,000.00 USD
+  symbol USD.TO
+
+P 2020/01/05 USD 1.30 CAD
+
+account Assets:Bank
+  note Checking
+account Expenses:Food
+
+2020/01/10 (101) Grocery Store ; #cat:food
+  Expenses:Food  42.50 CAD
+  Assets:Bank   -42.50 CAD = -42.50 CAD
+
+test dump
+{
+	"commodities": {
+		"CAD": {
+			"decimals": 2,
+			"id": "CAD",
+			"location": "tests/cmd/dump/full.test:1",
+			"name": "Canadian Dollar"
+		},
+		"USD": {
+			"decimals": 2,
+			"id": "USD",
+			"location": "tests/cmd/dump/full.test:6",
+			"name": "US Dollar",
+			"symbol": "USD.TO"
+		}
+	},
+	"prices": [
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "tests/cmd/dump/full.test:11",
+			"time": "2020/01/05",
+			"value": "1.30 CAD"
+		}
+	],
+	"accounts": {
+		"Assets": {
+			"commodity": "CAD",
+			"fullName": "Assets",
+			"name": "Assets",
+			"parent": "Root"
+		},
+		"Assets:Bank": {
+			"commodity": "CAD",
+			"description": "Checking",
+			"fullName": "Assets:Bank",
+			"location": "tests/cmd/dump/full.test:13",
+			"name": "Bank",
+			"parent": "Assets"
+		},
+		"Expenses": {
+			"commodity": "CAD",
+			"fullName": "Expenses",
+			"name": "Expenses",
+			"parent": "Root"
+		},
+		"Expenses:Food": {
+			"commodity": "CAD",
+			"fullName": "Expenses:Food",
+			"location": "tests/cmd/dump/full.test:15",
+			"name": "Food",
+			"parent": "Expenses"
+		},
+		"Root": {
+			"commodity": "CAD",
+			"fullName": "Root",
+			"name": "Root"
+		},
+		"Unbalanced": {
+			"commodity": "CAD",
+			"fullName": "Unbalanced",
+			"name": "Unbalanced",
+			"parent": "Root"
+		}
+	},
+	"transactions": [
+		{
+			"code": "101",
+			"description": "Grocery Store",
+			"location": "tests/cmd/dump/full.test:17",
+			"notes": [
+				"#cat:food"
+			],
+			"posted": "2020/01/10",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "42.50 CAD",
+					"balance_asserted": false,
+					"quantity": "42.50 CAD"
+				},
+				{
+					"account": "Assets:Bank",
+					"balance": "-42.50 CAD",
+					"balance_asserted": true,
+					"quantity": "-42.50 CAD"
+				}
+			],
+			"tags": {
+				"cat": "food"
+			}
+		}
+	]
+}
+end test
+
+test dump -c -p
+{
+	"commodities": {
+		"CAD": {
+			"decimals": 2,
+			"id": "CAD",
+			"location": "tests/cmd/dump/full.test:1",
+			"name": "Canadian Dollar"
+		},
+		"USD": {
+			"decimals": 2,
+			"id": "USD",
+			"location": "tests/cmd/dump/full.test:6",
+			"name": "US Dollar",
+			"symbol": "USD.TO"
+		}
+	},
+	"prices": [
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "tests/cmd/dump/full.test:11",
+			"time": "2020/01/05",
+			"value": "1.30 CAD"
+		}
+	]
+}
+end test

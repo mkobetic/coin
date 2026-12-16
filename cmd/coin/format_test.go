@@ -81,3 +81,27 @@ func TestCmdFormatInPlace(t *testing.T) {
 	assert.True(t, strings.Contains(content, "2020/02/01 Second Store ; extra spaces"))
 	assert.Equal(t, len(coin.Transactions), 0)
 }
+
+func TestCmdFormatCommoditiesAccountsPricesInit(t *testing.T) {
+	dir, _ := setupFormatLedger(t)
+	writeLedgerFile(t, dir, coin.PricesFilename, "P 2020/01/05 NBC814 20.00 CAD\n")
+
+	for _, tc := range []struct {
+		flag string
+		want string
+	}{
+		{"-c", "commodity NBC814"},
+		{"-a", "account Assets:Fund"},
+		{"-p", "P 2020/01/05 NBC814 20.00 CAD"},
+	} {
+		t.Run(tc.flag, func(t *testing.T) {
+			coin.Reset()
+			cmd := (&cmdFormat{}).newCommand("fmt").(*cmdFormat)
+			assert.NoError(t, cmd.Parse([]string{tc.flag}))
+			cmd.init()
+			var out bytes.Buffer
+			cmd.execute(&out)
+			assert.True(t, strings.Contains(out.String(), tc.want), "got:\n%s", out.String())
+		})
+	}
+}

@@ -1,0 +1,39 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+commodity NBC814
+  note Altamira Precision Canadian Index Fund
+  format 1,000.0000 NBC814
+  nomarket
+
+commodity BND
+  note Vanguard Total Bond Market ETF
+  format 1 BND
+  symbol BND.US
+
+test dump -c
+{
+	"BND": {
+		"decimals": 0,
+		"id": "BND",
+		"location": "tests/cmd/dump/commodities.test:11",
+		"name": "Vanguard Total Bond Market ETF",
+		"symbol": "BND.US"
+	},
+	"CAD": {
+		"decimals": 2,
+		"id": "CAD",
+		"location": "tests/cmd/dump/commodities.test:1",
+		"name": "Canadian Dollar"
+	},
+	"NBC814": {
+		"decimals": 4,
+		"id": "NBC814",
+		"location": "tests/cmd/dump/commodities.test:6",
+		"name": "Altamira Precision Canadian Index Fund",
+		"nomarket": true
+	}
+}
+end test
