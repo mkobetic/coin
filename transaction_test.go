@@ -1,7 +1,10 @@
 package coin
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -195,3 +198,131 @@ func Test_TransactionsByTimeFindEqual(t *testing.T) {
 	assert.True(t, ts.FindEqual(other) == nil)
 	assert.False(t, ts.Includes(other))
 }
+
+func Test_TransactionSortingEqualityAndMerge(t *testing.T) {
+	c := &Commodity{Id: "CAD", Decimals: 2}
+	a1 := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: c}
+	a2 := &Account{Name: "Food", FullName: "Expenses:Food", Commodity: c}
+	day1 := MustParseDate("2020/05/01")
+	day2 := MustParseDate("2020/05/02")
+
+	tAsserted := &Transaction{
+		Posted:      day1,
+		Description: "with balance",
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-10.00", c), Balance: MustParseAmount("90.00", c), BalanceAsserted: true},
+			{Account: a2, Quantity: MustParseAmount("10.00", c)},
+		},
+	}
+	tPlain := &Transaction{
+		Posted:      day1,
+		Description: "plain",
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-10.00", c)},
+			{Account: a2, Quantity: MustParseAmount("10.00", c)},
+		},
+	}
+	tLater := &Transaction{
+		Posted:      day2,
+		Description: "later",
+		Code:        "C1",
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-5.00", c)},
+		},
+	}
+
+	// Sort puts day1 plain before day1 balance-asserted, then day2
+	list := TransactionsByTime{tLater, tAsserted, tPlain}
+	sort.Sort(list)
+	assert.Equal(t, list[0], tPlain)
+	assert.Equal(t, list[1], tAsserted)
+	assert.Equal(t, list[2], tLater)
+
+	// IsEqual mismatch branches
+	assert.False(t, tPlain.IsEqual(tLater))
+	tDiffCode := &Transaction{Posted: day1, Code: "X", Postings: tPlain.Postings}
+	assert.False(t, tPlain.IsEqual(tDiffCode))
+	tDiffLen := &Transaction{Posted: day1, Postings: tPlain.Postings[:1]}
+	assert.False(t, tPlain.IsEqual(tDiffLen))
+
+	// MergeDuplicate copies missing balance and preserves existing balance
+	tPlain.MergeDuplicate(tAsserted)
+	assert.True(t, tPlain.Postings[0].BalanceAsserted)
+	assert.Equal(t, tPlain.Postings[0].Balance.String(), "90.00")
+
+	tOtherBal := &Transaction{
+		Posted: day1,
+		Postings: []*Posting{
+			{Account: a1, Quantity: MustParseAmount("-10.00", c), Balance: MustParseAmount("999.00", c), BalanceAsserted: true},
+			{Account: a2, Quantity: MustParseAmount("10.00", c)},
+		},
+	}
+	tPlain.MergeDuplicate(tOtherBal)
+	assert.Equal(t, tPlain.Postings[0].Balance.String(), "90.00")
+}
+
+func Test_TransactionPostMoveDropAndWrite(t *testing.T) {
+	withCleanLedger(t)
+	c := &Commodity{Id: "CAD", Decimals: 2}
+	c2 := &Commodity{Id: "NBC814", Decimals: 4}
+	a1 := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: c}
+	a2 := &Account{Name: "Food", FullName: "Expenses:Food", Commodity: c}
+	a3 := &Account{Name: "Dining", FullName: "Expenses:Dining", Commodity: c}
+	aFund := &Account{Name: "Fund", FullName: "Assets:Fund", Commodity: c2}
+
+	// Negative fromAmount places sTo first, sFrom second
+	t1 := &Transaction{Posted: MustParseDate("2020/06/01"), Description: "Groceries", Code: "42", Notes: []string{"short note", "second line"}}
+	t1.Post(a1, a2, MustParseAmount("-1234.56", c), MustParseAmount("5000.00", c))
+	assert.Equal(t, len(t1.Postings), 2)
+	assert.Equal(t, t1.Postings[0].Account, a2)
+	assert.Equal(t, t1.Postings[1].Account, a1)
+	assert.True(t, t1.Postings[1].BalanceAsserted)
+	assert.Equal(t, t1.Other(t1.Postings[0]), t1.Postings[1])
+	assert.True(t, (&Transaction{Postings: []*Posting{t1.Postings[0]}}).Other(t1.Postings[0]) == nil)
+	assert.Equal(t, t1.Location(), "")
+
+	// Positive fromAmount places sFrom first, sTo second
+	t2 := &Transaction{Posted: MustParseDate("2020/06/02"), Description: "Buy fund"}
+	t2.PostConversion(aFund, MustParseAmount("10.0000", c2), nil, a1, MustParseAmount("-200.00", c), nil)
+	assert.Equal(t, t2.Postings[0].Account, aFund)
+	assert.Equal(t, t2.Postings[1].Account, a1)
+
+	// Posting.MoveTo (no-op same account, then move to a3)
+	p := t1.Postings[0]
+	p.MoveTo(a2)
+	assert.Equal(t, len(a2.Postings), 1)
+	p.MoveTo(a3)
+	assert.Equal(t, p.Account, a3)
+	assert.Equal(t, len(a2.Postings), 0)
+	assert.Equal(t, len(a3.Postings), 1)
+
+	// String & Write (normal, thousandSep, ledger, long note wrapping)
+	assert.True(t, strings.Contains(p.String(), "Expenses:Dining"))
+	assert.True(t, strings.Contains(t1.String(), "2020/06/01 (42) Groceries ; short note"))
+	var buf bytes.Buffer
+	assert.NoError(t, t1.Write(&buf, false, true))
+	assert.True(t, strings.Contains(buf.String(), "1,234.56 CAD"))
+	assert.True(t, strings.Contains(buf.String(), "= 5,000.00 CAD"))
+	assert.True(t, strings.Contains(buf.String(), "  ; second line\n"))
+
+	buf.Reset()
+	assert.NoError(t, t2.Write(&buf, true, false))
+	assert.True(t, strings.Contains(buf.String(), `"NBC814"`))
+
+	// Write error propagation
+	err := t1.Write(errWriter{}, false, false)
+	assert.True(t, err != nil)
+	assert.True(t, writeStrings(&buf, errors.New("prior"), "x") != nil)
+
+	// DropTransactions removes postings from accounts
+	Transactions = TransactionsByTime{t1, t2}
+	DropTransactions()
+	assert.Equal(t, len(Transactions), 0)
+	assert.Equal(t, len(a1.Postings), 0)
+	assert.Equal(t, len(a3.Postings), 0)
+	assert.Equal(t, len(aFund.Postings), 0)
+}
+
+type errWriter struct{}
+
+func (errWriter) Write([]byte) (int, error) { return 0, errors.New("boom") }

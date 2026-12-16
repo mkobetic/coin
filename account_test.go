@@ -1,6 +1,7 @@
 package coin
 
 import (
+	"bytes"
 	"math/big"
 	"strings"
 	"testing"
@@ -98,4 +99,126 @@ func newPosting(date string, a *Account) *Posting {
 		Quantity:    &Amount{big.NewInt(int64(d.Month())), cad},
 		Transaction: &Transaction{Posted: d},
 	}
+}
+
+func Test_AccountWriteRoundTripAndParseErrors(t *testing.T) {
+	cFund := &Commodity{Id: "NBC814", Decimals: 4}
+	a := &Account{
+		Name:        "Fund",
+		FullName:    "Assets:Fund",
+		Description: "Index fund",
+		CommodityId: "NBC814",
+		Commodity:   cFund,
+		Closed:      MustParseDate("2021/05/01"),
+		OFXBankId:   "123",
+		OFXAcctId:   "456789",
+		CSVAcctId:   "csv1",
+	}
+
+	// Write with ledger=false and re-parse
+	var buf bytes.Buffer
+	assert.NoError(t, a.Write(&buf, false))
+	p := NewParser(&buf)
+	i, err := p.Next("accounts.coin")
+	assert.NoError(t, err)
+	got := i.(*Account)
+	assert.Equal(t, got.FullName, a.FullName)
+	assert.Equal(t, got.Description, a.Description)
+	assert.Equal(t, got.CommodityId, a.CommodityId)
+	assert.Equal(t, got.Closed.Format(DateFormat), "2021/05/01")
+	assert.Equal(t, got.OFXBankId, "123")
+	assert.Equal(t, got.OFXAcctId, "456789")
+	assert.Equal(t, got.CSVAcctId, "csv1")
+	assert.Equal(t, got.Location(), "accounts.coin:1")
+	assert.Equal(t, a.Location(), "")
+
+	// Write with ledger=true omits OFX/CSV directives and quotes commodity
+	buf.Reset()
+	assert.NoError(t, a.Write(&buf, true))
+	out := buf.String()
+	assert.True(t, strings.Contains(out, `commodity "NBC814"`))
+	assert.False(t, strings.Contains(out, "ofx_bankid"))
+	assert.False(t, strings.Contains(out, "ofx_acctid"))
+	assert.False(t, strings.Contains(out, "csv_acctid"))
+
+	// Unrecognized line in account body returns error
+	_, err = NewParser(strings.NewReader("account Assets:Bad\n  bogus 123\n")).Next("bad.coin")
+	assert.True(t, err != nil)
+}
+
+func Test_AccountTreeHelpersAndCheckPostings(t *testing.T) {
+	withCleanLedger(t)
+	c := &Commodity{Id: "CAD", Decimals: 2}
+	root := &Account{Name: "Root", FullName: "Root", Commodity: c}
+	Root = root
+	parent := &Account{Name: "Assets", FullName: "Assets", Commodity: c}
+	child := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: c}
+	root.adopt(parent)
+	parent.adopt(child)
+
+	assert.Equal(t, parent.Depth(), 1)
+	assert.Equal(t, child.Depth(), 2)
+
+	// FirstWithChildrenDo visits children before parent
+	var order []string
+	parent.FirstWithChildrenDo(func(a *Account) {
+		order = append(order, a.FullName)
+	})
+	assert.EqualStrings(t, order, "Assets:Bank", "Assets")
+
+	// Empty CheckPostings is a no-op
+	parent.CheckPostings()
+	assert.True(t, parent.Balance().IsZero())
+
+	// CheckPostings computes running balances and checks assertions
+	t1 := &Transaction{Posted: MustParseDate("2020/01/01")}
+	p1 := &Posting{Account: child, Transaction: t1, Quantity: MustParseAmount("100.00", c)}
+	t2 := &Transaction{Posted: MustParseDate("2020/01/02")}
+	p2 := &Posting{Account: child, Transaction: t2, Quantity: MustParseAmount("-30.00", c), Balance: MustParseAmount("70.00", c), BalanceAsserted: true}
+	child.addPosting(p1)
+	child.addPosting(p2)
+	child.CheckPostings()
+	assert.Equal(t, child.Balance().String(), "70.00")
+	assert.Equal(t, p1.Balance.String(), "100.00")
+	assert.True(t, strings.Contains(child.String(), "70.00 CAD"))
+	assert.True(t, strings.Contains(child.String(), "Assets:Bank [2]"))
+
+	// deletePosting for absent posting is a no-op
+	absent := &Posting{Account: child, Transaction: &Transaction{Posted: MustParseDate("2020/01/05")}}
+	child.deletePosting(absent)
+	assert.Equal(t, len(child.Postings), 2)
+}
+
+func Test_AccountAdoptPanics(t *testing.T) {
+	parent := accountFromName("Assets")
+	child := accountFromName("Assets:Bank")
+	parent.adopt(child)
+
+	// Duplicate adoption panics
+	func() {
+		defer func() {
+			if r := recover(); r == nil {
+				t.Errorf("expected panic on duplicate child adoption")
+			}
+		}()
+		parent.adopt(child)
+	}()
+
+	// Cycle adoption panics (child adopting parent)
+	func() {
+		defer func() {
+			if r := recover(); r == nil {
+				t.Errorf("expected panic on cycle adoption")
+			}
+		}()
+		child.adopt(parent)
+	}()
+}
+
+func Test_ShortenAccountName(t *testing.T) {
+	assert.Equal(t, ShortenAccountName("Assets:Bank", 20), "Assets:Bank")
+	assert.Equal(t, ShortenAccountName("Assets:Investments:Checking", 15), "A:Inve:Checking")
+	assert.Equal(t, ShortenAccountName("Assets:Investments:Checking", 12), "A:I:Checking")
+	assert.Equal(t, ShortenAccountName("Assets::Checking", 10), "A::Checkin")
+	assert.Equal(t, ShortenAccountName("A:B", 1), "A:B")
 }
