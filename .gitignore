@@ -4,3 +4,4 @@ tmp/
 node_modules
 cmd/coin2html/test.html
 dist/
+PR.md

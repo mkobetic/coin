@@ -1,7 +1,9 @@
 package main
 
 import (
+	"compress/gzip"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,37 +33,49 @@ func main() {
 	os.Stdout.Close()
 }
 
+func writeCompressedJSON(f io.Writer, id string, v any) error {
+	if _, err := fmt.Fprintf(f, `<script type="application/json" data-encoding="gzip+base64" id="%s">`+"\n", id); err != nil {
+		return err
+	}
+	b64 := base64.NewEncoder(base64.StdEncoding, f)
+	gz, err := gzip.NewWriterLevel(b64, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
+	if err := json.NewEncoder(gz).Encode(v); err != nil {
+		return err
+	}
+	if err := gz.Close(); err != nil {
+		return err
+	}
+	if err := b64.Close(); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(f, "\n</script>")
+	return err
+}
+
 func writeHTML(f io.Writer, log io.Writer) {
-	var encoder = json.NewEncoder(f)
-	encoder.SetIndent("", "\t")
 	fmt.Fprintln(f, "<!DOCTYPE html>")
 	fmt.Fprint(f, `<html lang="en">`, "\n")
 	head := strings.Replace(htmlHead, "</head>", "<style>\n"+stylesCSS+"\n</style>\n</head>", 1)
 	fmt.Fprintln(f, head)
 	fmt.Fprintln(f, "<body>")
-	fmt.Fprintln(f, `<script type="application/json" id="importedCommodities">`)
-	if err := encoder.Encode(coin.Commodities); err != nil {
+	if err := writeCompressedJSON(f, "importedCommodities", coin.Commodities); err != nil {
 		fmt.Fprint(log, err.Error())
 	}
-	fmt.Fprintln(f, "</script>")
 	fmt.Fprintf(log, "Commodities: %d\n", len(coin.Commodities))
-	fmt.Fprintln(f, `<script type="application/json" id="importedPrices">`)
-	if err := encoder.Encode(coin.Prices); err != nil {
+	if err := writeCompressedJSON(f, "importedPrices", coin.Prices); err != nil {
 		fmt.Fprint(log, err.Error())
 	}
-	fmt.Fprintln(f, "</script>")
 	fmt.Fprintf(log, "Prices: %d\n", len(coin.Prices))
-	fmt.Fprintln(f, `<script type="application/json" id="importedAccounts">`)
-	if err := encoder.Encode(coin.AccountsByName); err != nil {
+	if err := writeCompressedJSON(f, "importedAccounts", coin.AccountsByName); err != nil {
 		fmt.Fprint(log, err.Error())
 	}
-	fmt.Fprintln(f, "</script>")
 	fmt.Fprintf(log, "Accounts: %d\n", len(coin.AccountsByName))
-	fmt.Fprintln(f, `<script type="application/json" id="importedTransactions">`)
-	if err := encoder.Encode(coin.Transactions); err != nil {
+	if err := writeCompressedJSON(f, "importedTransactions", coin.Transactions); err != nil {
 		fmt.Fprint(log, err.Error())
 	}
-	fmt.Fprintln(f, "</script>")
 	fmt.Fprintf(log, "Transactions: %d\n", len(coin.Transactions))
 
 	fmt.Fprintln(f, htmlBody)
