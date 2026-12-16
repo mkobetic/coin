@@ -1,0 +1,20 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+account Assets:Bank:Checking
+  note Main checking
+account Assets:Archive
+  closed 2020/02/01
+account Assets:Archive:Old
+account Expenses:Food
+account Income:Salary
+
+2020/01/10 (101) Paycheck ; #income
+  Assets:Bank:Checking   1,000.00 CAD = 1,000.00 CAD
+  Income:Salary
+
+2020/02/15 Grocery Store ; #trip:weekly
+  Expenses:Food            120.50 CAD ; #cat:food
+  Assets:Bank:Checking

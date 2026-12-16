@@ -1,0 +1,78 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+commodity USD
+  note US Dollar
+  format 1,000.00 USD
+
+commodity SHRS
+  note US Equity Shares
+  format 1,000.0000 SHRS
+
+P 2020/01/01 USD 1.30 CAD
+P 2020/01/20 USD 1.30 CAD
+P 2020/03/01 USD 1.40 CAD
+P 2020/01/01 SHRS 20.00 USD
+P 2020/01/20 SHRS 20.00 USD
+P 2020/03/01 SHRS 25.00 USD
+
+account Assets:Investments:CAD
+  commodity CAD
+account Assets:Investments:USD
+  commodity USD
+account Assets:Investments:SHRS
+  commodity SHRS
+account Equity:Opening
+  commodity CAD
+
+2020/01/05 Initial Funding
+  Assets:Investments:CAD   1,000.00 CAD
+  Equity:Opening
+
+2020/01/10 Buy USD
+  Assets:Investments:USD     100.00 USD
+  Assets:Investments:CAD    -130.00 CAD
+
+2020/01/15 Buy Shares
+  Assets:Investments:SHRS     10.0000 SHRS
+  Assets:Investments:USD    -200.00 USD
+
+; 1-hop direct conversion (SHRS -> USD) at early and late dates
+test convert 2020/01/10 10.0000 SHRS USD
+200.00 USD (SHRS => USD)
+end test
+
+test convert 2020/03/15 10.0000 SHRS USD
+250.00 USD (SHRS => USD)
+end test
+
+; 2-hop transitive conversion (SHRS -> USD -> CAD)
+test convert 2020/01/10 10.0000 SHRS CAD
+260.00 CAD (SHRS => USD => CAD)
+end test
+
+test convert 2020/03/15 10.0000 SHRS CAD
+350.00 CAD (SHRS => USD => CAD)
+end test
+
+; reverse conversion (CAD -> USD)
+test convert 2020/01/10 130.00 CAD USD
+100.10 USD (CAD => USD)
+end test
+
+; mixed-currency roll-up into parent CAD total at early and late dates
+test balances 2020/01/15 Assets:Investments
+Assets:Investments      |     0.00 CAD | 1,000.00 CAD
+Assets:Investments:CAD  |   870.00 CAD |   870.00 CAD
+Assets:Investments:SHRS | 10.0000 SHRS | 10.0000 SHRS
+Assets:Investments:USD  |  -100.00 USD |  -100.00 USD
+end test
+
+test balances 2020/03/31 Assets:Investments
+Assets:Investments      |     0.00 CAD | 1,080.00 CAD
+Assets:Investments:CAD  |   870.00 CAD |   870.00 CAD
+Assets:Investments:SHRS | 10.0000 SHRS | 10.0000 SHRS
+Assets:Investments:USD  |  -100.00 USD |  -100.00 USD
+end test

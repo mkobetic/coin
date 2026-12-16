@@ -1,0 +1,112 @@
+commodity CAD
+  note Canadian Dollar
+  format 1,000.00 CAD
+  default
+
+account Assets:Bank:Checking
+  note Main checking
+account Assets:Bank:Savings
+account Assets:Bank:Old
+  closed 2020/02/01
+account Expenses:Food
+account Expenses:Rent
+account Income:Salary
+
+2020/01/05 Opening ; #init
+  Assets:Bank:Checking   1,000.00 CAD = 1,000.00 CAD
+  Assets:Bank:Old          200.00 CAD
+  Income:Salary         -1,200.00 CAD
+
+2020/01/15 Groceries ; #cat:food
+  Expenses:Food            150.00 CAD
+  Assets:Bank:Checking
+
+2020/01/25 Close Old Account
+  Assets:Bank:Savings      200.00 CAD
+  Assets:Bank:Old         -200.00 CAD = 0.00 CAD
+
+2020/02/01 Feb Rent
+  Expenses:Rent            500.00 CAD
+  Assets:Bank:Checking
+
+2020/02/15 Groceries ; #cat:food
+  Expenses:Food            100.00 CAD
+  Assets:Bank:Checking
+
+2020/03/01 Mar Salary
+  Assets:Bank:Checking   2,000.00 CAD
+  Income:Salary
+
+2020/03/10 Mar Rent
+  Expenses:Rent            500.00 CAD
+  Assets:Bank:Checking
+
+2020/03/20 Groceries ; #cat:food
+  Expenses:Food            250.00 CAD
+  Assets:Bank:Checking
+
+; default hides closed accounts (Assets:Bank:Old closed 2020/02/01)
+test balances 2020/03/31 Assets
+Assets               |     0.00 CAD | 1,700.00 CAD
+Assets:Bank          |     0.00 CAD | 1,700.00 CAD
+Assets:Bank:Checking | 1,500.00 CAD | 1,500.00 CAD
+Assets:Bank:Savings  |   200.00 CAD |   200.00 CAD
+end test
+
+; -c includes closed accounts
+test balances -c 2020/03/31 Assets
+Assets               |     0.00 CAD | 1,700.00 CAD
+Assets:Bank          |     0.00 CAD | 1,700.00 CAD
+Assets:Bank:Checking | 1,500.00 CAD | 1,500.00 CAD
+Assets:Bank:Old      |     0.00 CAD |     0.00 CAD
+Assets:Bank:Savings  |   200.00 CAD |   200.00 CAD
+end test
+
+; -x excludes a subaccount from balances and parent total
+test balances -x Assets:Bank:Savings 2020/03/31 Assets
+Assets               |     0.00 CAD | 1,500.00 CAD
+Assets:Bank          |     0.00 CAD | 1,500.00 CAD
+Assets:Bank:Checking | 1,500.00 CAD | 1,500.00 CAD
+end test
+
+; children respects closed date relative to EndDate and -c
+test children 2020/03/31 Assets
+Assets:Bank
+Assets:Bank:Checking
+Assets:Bank:Savings
+end test
+
+test children -c 2020/03/31 Assets
+Assets:Bank
+Assets:Bank:Checking
+Assets:Bank:Old
+Assets:Bank:Savings
+end test
+
+test children 2020/01/15 Assets
+Assets:Bank
+Assets:Bank:Checking
+Assets:Bank:Old
+Assets:Bank:Savings
+end test
+
+; postings across subaccounts within date range
+test postings 2020/01/01 2020/02/29 Assets:Bank
+2020/01/05 | Assets:Bank:Checking | Opening           | 1,000.00 CAD | 1,000.00 CAD *
+2020/01/15 | Assets:Bank:Checking | Groceries         |  -150.00 CAD |     850.00 CAD
+2020/01/25 | Assets:Bank:Savings  | Close Old Account |   200.00 CAD |     200.00 CAD
+2020/02/01 | Assets:Bank:Checking | Feb Rent          |  -500.00 CAD |     350.00 CAD
+2020/02/15 | Assets:Bank:Checking | Groceries         |  -100.00 CAD |     250.00 CAD
+end test
+
+; monthly posting groups for Expenses
+test groups monthly 2020/01/01 2020/03/31 Expenses
+Expenses:Food
+  2020/01/01 | 150.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/02/01 | 100.00 CAD | 250.00 CAD | 250.00 CAD
+  2020/03/01 | 250.00 CAD | 500.00 CAD | 500.00 CAD
+Expenses:Rent
+  2020/01/01 |   0.00 CAD |     0.00 CAD |     0.00 CAD
+  2020/02/01 | 500.00 CAD |   500.00 CAD |   500.00 CAD
+  2020/03/01 | 500.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+end test

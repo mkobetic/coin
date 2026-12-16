@@ -46,7 +46,7 @@ This repository contains two distinct projects that are developed somewhat indep
   - `Amount` implements `fmt.Formatter`: `%f`/`%a` prints plain fixed-point numbers, `%d` prints with comma thousands separators (used by the `-ts` CLI flag), and `%#v` prints the internal rational representation. Input parsing (`AmountREX`) accepts optional comma thousands separators (e.g. `1,000.00 CAD`).
 - **Strict upfront definitions & global ledger state (`coin.go`, `account.go`, `commodity.go`)**:
   - Accounts and commodities are never inferred; `LoadAll()` loads `commodities.coin`, prices (`prices.coin` or `*.prices`), `accounts.coin`, and transaction `*.coin` files from `$COINDB`, then runs `ResolveAll()` (`ResolvePrices`, `ResolveAccounts`, `ResolveTransactions`).
-  - Ledger state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state (or clean up via helpers like `DropTransactions()`).
+  - Ledger state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state via `coin.Reset()` (or save/restore helpers).
   - Accounts are single-commodity. Account patterns support shortened paths and `::` wildcards (`ToRegex`, `MustFindAccount`).
   - Commodity names have strict character rules (no whitespace, no prefix symbols like `$10`) so quoting is never needed.
 - **Source locations (`Location()`)**:
@@ -55,13 +55,13 @@ This repository contains two distinct projects that are developed somewhat indep
   - Subcommands register aliases in `init()` and implement the `command` interface (`newCommand`, `init`, `execute(io.Writer)`).
   - Keep `execute(io.Writer)` writing only to its `io.Writer` and keep `newCommand` returning a fresh struct with its own `flag.FlagSet` so `coin test` can invoke subcommands repeatedly against an already-loaded ledger.
 
-## CLI Fixture Tests (`tests/**/*.test`)
+## Testing & CLI Fixture Tests (`tests/**/*.test`)
 
-- End-to-end CLI tests live under `tests/cmd/<subcommand>/*.test` and are executed by `cmd/coin/test.go`.
-- Each `.test` file is a valid `.coin` ledger (and may `include` shared fixtures such as `tests/cmd/reg/basic.coin`) containing `test <subcommand> [args...]` ... `end test` blocks.
+- **Prefer fixture tests over Go code tests whenever possible**: If behavior can be exercised via `coin` subcommands—including parsing & JSON serialization (`tests/cmd/dump/*.test` via `dump`/`d`), `.coin`/`-ledger` writing (`tests/cmd/fmt/*.test` via `fmt -c/-a/-p`), reporting (`bal`, `reg`, `acc`, `com`, `stats`, `tags`), or rewriting (`mod`)—write a `.test` fixture rather than imperative Go assertions. Reserve Go `*_test.go` unit tests for malformed-input/error/panic paths, in-memory edge cases, internal algorithms (e.g., `Commodity.Convert`, `Amount` math, `FindEqual`/`MergeDuplicate`), file-rewrite I/O, and importers/generators.
+- End-to-end CLI tests live under `tests/cmd/<subcommand>/*.test` and are executed by both `go test ./cmd/coin` (`TestFixtures`) and `coin test` (`cmd/coin/test.go`).
+- Each `.test` file is a valid `.coin` journal (and may `include` shared fixtures such as `tests/cmd/reg/basic.coin`) containing `test <subcommand> [args...]` ... `end test` blocks.
 - **Auto-populating expected output**: If a `test ...` / `end test` block has an empty body, running `coin test <file>` writes the command's actual output into the `.test` file in place. Always review the resulting diff before committing.
-- **Watch output for `FAIL`**: `coin test` prints `FAIL <file:line> <cmd>` with a unified diff on mismatches, but does not always exit non-zero—always check command output to verify every file reports `OK`.
-- **Rebuild before running fixtures**: `make test-fixtures` invokes `$(go env GOPATH)/bin/coin test`, so always run `make coin` first after Go changes.
+- **Rebuild before running `make test-fixtures` or `make fixtures-ts`**: Both invoke `$(go env GOPATH)/bin/coin`, so run `make coin` first after Go changes.
 
 ## Commands (from Repository Root)
 
@@ -81,9 +81,11 @@ This repository contains two distinct projects that are developed somewhat indep
   # or a single fixture file with per-test output:
   $(go env GOPATH)/bin/coin test -v tests/cmd/bal/basic.test
   ```
-- **Run JS/TS tests**:
+- **Run JS/TS tests & regenerate JS JSON fixtures**:
   ```sh
   make test-ts
+  # regenerate cmd/coin2html/js/spec/fixtures/*.json from *.test and *.coin:
+  make coin && make fixtures-ts
   ```
 - **Build all binaries**:
   ```sh

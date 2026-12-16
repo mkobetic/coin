@@ -1,0 +1,184 @@
+{
+	"commodities": {
+		"CAD": {
+			"decimals": 2,
+			"id": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:1",
+			"name": "Canadian Dollar"
+		},
+		"SHRS": {
+			"decimals": 4,
+			"id": "SHRS",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:10",
+			"name": "US Equity Shares"
+		},
+		"USD": {
+			"decimals": 2,
+			"id": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:6",
+			"name": "US Dollar"
+		}
+	},
+	"prices": [
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:14",
+			"time": "2020/01/01",
+			"value": "1.30 CAD"
+		},
+		{
+			"commodity": "SHRS",
+			"currency": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:17",
+			"time": "2020/01/01",
+			"value": "20.00 USD"
+		},
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:15",
+			"time": "2020/01/20",
+			"value": "1.30 CAD"
+		},
+		{
+			"commodity": "SHRS",
+			"currency": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:18",
+			"time": "2020/01/20",
+			"value": "20.00 USD"
+		},
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:16",
+			"time": "2020/03/01",
+			"value": "1.40 CAD"
+		},
+		{
+			"commodity": "SHRS",
+			"currency": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:19",
+			"time": "2020/03/01",
+			"value": "25.00 USD"
+		}
+	],
+	"accounts": {
+		"Assets": {
+			"commodity": "CAD",
+			"fullName": "Assets",
+			"name": "Assets",
+			"parent": "Root"
+		},
+		"Assets:Investments": {
+			"commodity": "CAD",
+			"fullName": "Assets:Investments",
+			"name": "Investments",
+			"parent": "Assets"
+		},
+		"Assets:Investments:CAD": {
+			"commodity": "CAD",
+			"fullName": "Assets:Investments:CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:21",
+			"name": "CAD",
+			"parent": "Assets:Investments"
+		},
+		"Assets:Investments:SHRS": {
+			"commodity": "SHRS",
+			"fullName": "Assets:Investments:SHRS",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:25",
+			"name": "SHRS",
+			"parent": "Assets:Investments"
+		},
+		"Assets:Investments:USD": {
+			"commodity": "USD",
+			"fullName": "Assets:Investments:USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:23",
+			"name": "USD",
+			"parent": "Assets:Investments"
+		},
+		"Equity": {
+			"commodity": "CAD",
+			"fullName": "Equity",
+			"name": "Equity",
+			"parent": "Root"
+		},
+		"Equity:Opening": {
+			"commodity": "CAD",
+			"fullName": "Equity:Opening",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:27",
+			"name": "Opening",
+			"parent": "Equity"
+		},
+		"Root": {
+			"commodity": "CAD",
+			"fullName": "Root",
+			"name": "Root"
+		},
+		"Unbalanced": {
+			"commodity": "CAD",
+			"fullName": "Unbalanced",
+			"name": "Unbalanced",
+			"parent": "Root"
+		}
+	},
+	"transactions": [
+		{
+			"description": "Initial Funding",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:30",
+			"posted": "2020/01/05",
+			"postings": [
+				{
+					"account": "Assets:Investments:CAD",
+					"balance": "1000.00 CAD",
+					"balance_asserted": false,
+					"quantity": "1000.00 CAD"
+				},
+				{
+					"account": "Equity:Opening",
+					"balance": "-1000.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-1000.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Buy USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:34",
+			"posted": "2020/01/10",
+			"postings": [
+				{
+					"account": "Assets:Investments:USD",
+					"balance": "100.00 USD",
+					"balance_asserted": false,
+					"quantity": "100.00 USD"
+				},
+				{
+					"account": "Assets:Investments:CAD",
+					"balance": "870.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-130.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Buy Shares",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:38",
+			"posted": "2020/01/15",
+			"postings": [
+				{
+					"account": "Assets:Investments:SHRS",
+					"balance": "10.0000 SHRS",
+					"balance_asserted": false,
+					"quantity": "10.0000 SHRS"
+				},
+				{
+					"account": "Assets:Investments:USD",
+					"balance": "-100.00 USD",
+					"balance_asserted": false,
+					"quantity": "-200.00 USD"
+				}
+			]
+		}
+	]
+}
