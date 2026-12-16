@@ -21,6 +21,8 @@ jobs:
           make coin
           make test-fixtures
       - name: Test typescript
-        run: make test-ts
+        run: |
+          TZ=Europe/Berlin make test-ts
+          TZ=America/New_York make test-ts
       - name: Lint typescript
         run: make lint-ts

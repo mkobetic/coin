@@ -64,16 +64,30 @@
 			"name": "Rent",
 			"parent": "Expenses"
 		},
+		"Expenses:Utilities": {
+			"commodity": "CAD",
+			"fullName": "Expenses:Utilities",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:13",
+			"name": "Utilities",
+			"parent": "Expenses"
+		},
 		"Income": {
 			"commodity": "CAD",
 			"fullName": "Income",
 			"name": "Income",
 			"parent": "Root"
 		},
+		"Income:Bonus": {
+			"commodity": "CAD",
+			"fullName": "Income:Bonus",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:15",
+			"name": "Bonus",
+			"parent": "Income"
+		},
 		"Income:Salary": {
 			"commodity": "CAD",
 			"fullName": "Income:Salary",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:13",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:14",
 			"name": "Salary",
 			"parent": "Income"
 		},
@@ -92,7 +106,7 @@
 	"transactions": [
 		{
 			"description": "Opening",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:15",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:17",
 			"notes": [
 				"#init"
 			],
@@ -123,7 +137,7 @@
 		},
 		{
 			"description": "Groceries",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:20",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:22",
 			"notes": [
 				"#cat:food"
 			],
@@ -148,7 +162,7 @@
 		},
 		{
 			"description": "Close Old Account",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:24",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:26",
 			"posted": "2020/01/25",
 			"postings": [
 				{
@@ -167,7 +181,7 @@
 		},
 		{
 			"description": "Feb Rent",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:28",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:30",
 			"posted": "2020/02/01",
 			"postings": [
 				{
@@ -186,7 +200,7 @@
 		},
 		{
 			"description": "Groceries",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:32",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:34",
 			"notes": [
 				"#cat:food"
 			],
@@ -211,7 +225,7 @@
 		},
 		{
 			"description": "Mar Salary",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:36",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:38",
 			"posted": "2020/03/01",
 			"postings": [
 				{
@@ -230,7 +244,7 @@
 		},
 		{
 			"description": "Mar Rent",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:40",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:42",
 			"posted": "2020/03/10",
 			"postings": [
 				{
@@ -249,7 +263,7 @@
 		},
 		{
 			"description": "Groceries",
-			"location": "cmd/coin2html/js/spec/fixtures/basic.test:44",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:46",
 			"notes": [
 				"#cat:food"
 			],
@@ -266,6 +280,75 @@
 					"balance": "1500.00 CAD",
 					"balance_asserted": false,
 					"quantity": "-250.00 CAD"
+				}
+			],
+			"tags": {
+				"cat": "food"
+			}
+		},
+		{
+			"description": "Q1 Bonus",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:50",
+			"posted": "2020/04/05",
+			"postings": [
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1900.00 CAD",
+					"balance_asserted": false,
+					"quantity": "400.00 CAD"
+				},
+				{
+					"account": "Income:Bonus",
+					"balance": "-400.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-400.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "Utilities & Groceries",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:54",
+			"posted": "2020/04/10",
+			"postings": [
+				{
+					"account": "Expenses:Utilities",
+					"balance": "80.00 CAD",
+					"balance_asserted": false,
+					"quantity": "80.00 CAD"
+				},
+				{
+					"account": "Expenses:Food",
+					"balance": "560.00 CAD",
+					"balance_asserted": false,
+					"quantity": "60.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1760.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-140.00 CAD"
+				}
+			]
+		},
+		{
+			"description": "More Groceries",
+			"location": "cmd/coin2html/js/spec/fixtures/basic.test:59",
+			"notes": [
+				"#cat:food"
+			],
+			"posted": "2020/04/20",
+			"postings": [
+				{
+					"account": "Expenses:Food",
+					"balance": "650.00 CAD",
+					"balance_asserted": false,
+					"quantity": "90.00 CAD"
+				},
+				{
+					"account": "Assets:Bank:Checking",
+					"balance": "1670.00 CAD",
+					"balance_asserted": false,
+					"quantity": "-90.00 CAD"
 				}
 			],
 			"tags": {

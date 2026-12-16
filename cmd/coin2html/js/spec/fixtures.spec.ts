@@ -4,6 +4,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { type Account, Accounts } from "../src/account";
 import { Amount, Commodity } from "../src/commodity";
+import {
+  type AccountPostingGroups,
+  groupByWithSubAccounts,
+  parseDate,
+  topN,
+} from "../src/utils";
 import { Aggregation, State } from "../src/views";
 import { FIXTURES_DIR, loadFixture } from "./setup";
 
@@ -73,6 +79,33 @@ function mustAccount(name: string): Account {
   return acc;
 }
 
+function parsePeriod(periodStr: string) {
+  const intervalMap: Record<string, keyof typeof Aggregation> = {
+    weekly: "Weekly",
+    monthly: "Monthly",
+    quarterly: "Quarterly",
+    yearly: "Yearly",
+  };
+  const key = intervalMap[periodStr];
+  const interval = key ? Aggregation[key] : null;
+  if (!interval) throw new Error(`Unknown period: ${periodStr}`);
+  return interval;
+}
+
+function formatAccountGroups(accountGroups: AccountPostingGroups[]): string {
+  return accountGroups
+    .map((ag) => {
+      const rows = ag.groups.map((g) => [
+        `  ${formatDate(g.date)}`,
+        g.sum.toString(),
+        g.total.toString(),
+        g.balance.toString(),
+      ]);
+      return `${ag.account?.fullName ?? "Other"}\n${formatTable(rows, [false, true, true, true])}`;
+    })
+    .join("\n");
+}
+
 function runCommand(cmdLine: string): string {
   const args = cmdLine.split(/\s+/);
   const op = args.shift();
@@ -87,7 +120,7 @@ function runCommand(cmdLine: string): string {
         else throw new Error(`Unknown balances flag: ${flag}`);
       }
       const [dateStr, acctName] = args;
-      const date = new Date(dateStr);
+      const date = parseDate(dateStr);
       State.ShowClosedAccounts = showClosed;
       State.EndDate = date;
       const rows = mustAccount(acctName)
@@ -101,28 +134,36 @@ function runCommand(cmdLine: string): string {
     }
     case "children": {
       let showClosed = false;
+      const exclude: Account[] = [];
       while (args[0]?.startsWith("-")) {
         const flag = args.shift();
         if (flag === "-c") showClosed = true;
+        else if (flag === "-x") exclude.push(mustAccount(args.shift() ?? ""));
         else throw new Error(`Unknown children flag: ${flag}`);
       }
       const [endStr, acctName] = args;
       State.ShowClosedAccounts = showClosed;
-      State.EndDate = new Date(endStr);
+      State.EndDate = parseDate(endStr);
       return mustAccount(acctName)
-        .allChildren()
+        .allChildren(exclude)
         .map((a) => a.fullName)
         .join("\n");
     }
     case "postings": {
+      const exclude: Account[] = [];
+      while (args[0]?.startsWith("-")) {
+        const flag = args.shift();
+        if (flag === "-x") exclude.push(mustAccount(args.shift() ?? ""));
+        else throw new Error(`Unknown postings flag: ${flag}`);
+      }
       const [fromStr, toStr, acctName] = args;
       State.ShowClosedAccounts = false;
-      const from = new Date(fromStr);
-      const to = new Date(toStr);
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
       State.StartDate = from;
       State.EndDate = to;
       const rows = mustAccount(acctName)
-        .withAllChildPostings(from, to)
+        .withAllChildPostings(from, to, exclude)
         .map((p) => [
           formatDate(p.transaction.posted),
           p.account.fullName,
@@ -134,17 +175,9 @@ function runCommand(cmdLine: string): string {
     }
     case "groups": {
       const [periodStr, fromStr, toStr, acctName] = args;
-      const intervalMap: Record<string, keyof typeof Aggregation> = {
-        weekly: "Weekly",
-        monthly: "Monthly",
-        quarterly: "Quarterly",
-        yearly: "Yearly",
-      };
-      const key = intervalMap[periodStr];
-      const interval = key ? Aggregation[key] : null;
-      if (!interval) throw new Error(`Unknown period: ${periodStr}`);
-      const from = new Date(fromStr);
-      const to = new Date(toStr);
+      const interval = parsePeriod(periodStr);
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
       State.ShowClosedAccounts = false;
       State.StartDate = from;
       State.EndDate = to;
@@ -153,21 +186,57 @@ function runCommand(cmdLine: string): string {
         to,
         interval,
       );
-      return accountGroups
-        .map((ag) => {
-          const rows = ag.groups.map((g) => [
-            `  ${formatDate(g.date)}`,
-            g.sum.toString(),
-            g.total.toString(),
-            g.balance.toString(),
-          ]);
-          return `${ag.account?.fullName ?? ""}\n${formatTable(rows, [false, true, true, true])}`;
-        })
-        .join("\n");
+      return formatAccountGroups(accountGroups);
+    }
+    case "subgroups": {
+      let negated = false;
+      let maxAccounts = 5;
+      const exclude: Account[] = [];
+      while (args[0]?.startsWith("-")) {
+        const flag = args.shift();
+        if (flag === "-n") negated = true;
+        else if (flag === "-m")
+          maxAccounts = Number.parseInt(args.shift() ?? "", 10);
+        else if (flag === "-x") exclude.push(mustAccount(args.shift() ?? ""));
+        else throw new Error(`Unknown subgroups flag: ${flag}`);
+      }
+      const [periodStr, fromStr, toStr, acctName] = args;
+      const interval = parsePeriod(periodStr);
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
+      State.ShowClosedAccounts = false;
+      State.StartDate = from;
+      State.EndDate = to;
+      const accountGroups = groupByWithSubAccounts(
+        mustAccount(acctName),
+        interval,
+        maxAccounts,
+        { negated, exclude },
+      );
+      return formatAccountGroups(accountGroups);
+    }
+    case "top": {
+      const [nStr, commodityId, fromStr, toStr, acctName] = args;
+      const from = parseDate(fromStr);
+      const to = parseDate(toStr);
+      State.ShowClosedAccounts = false;
+      State.StartDate = from;
+      State.EndDate = to;
+      const rows = topN(
+        mustAccount(acctName).withAllChildPostings(from, to),
+        Number.parseInt(nStr, 10),
+        Commodity.find(commodityId),
+      ).map((p) => [
+        formatDate(p.transaction.posted),
+        p.account.fullName,
+        p.transaction.description,
+        p.quantity.toString(),
+      ]);
+      return formatTable(rows, [false, false, false, true]);
     }
     case "convert": {
       const [dateStr, amtStr, fromId, toId] = args;
-      const date = new Date(dateStr);
+      const date = parseDate(dateStr);
       const amt = Amount.parse(`${amtStr} ${fromId}`);
       const to = Commodity.find(toId);
       const conv = amt.commodity.findConversion(to);

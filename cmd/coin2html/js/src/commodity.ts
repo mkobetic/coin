@@ -1,6 +1,6 @@
 import { scaleTime } from "d3-scale";
 import { timeWeek } from "d3-time";
-import { dateToString } from "./utils";
+import { dateToString, parseDate } from "./utils";
 
 // Commodity, Amount and Price
 
@@ -182,18 +182,21 @@ export class Amount {
     }
     const commodity = Commodity.find(parts[1]);
 
-    // drop the decimal point, make sure value aligns with commodity.decimals.
+    // drop thousands separators and decimal point, align value with commodity.decimals.
     let [int, dec] = parts[0].split(".");
+    int = int.replaceAll(",", "");
     if (commodity.decimals > 0) {
       if (!dec) dec = "";
       dec =
         dec.length > commodity.decimals
           ? dec.slice(0, commodity.decimals)
           : dec + "0".repeat(commodity.decimals - dec.length);
-      // drop thousands separators if present
-      int = int.replace(",", "") + dec;
+      int = int + dec;
     }
     const value = parseInt(int, 10);
+    if (Number.isNaN(value)) {
+      throw new Error(`Invalid amount: ${input}`);
+    }
     return new Amount(value, commodity);
   }
   toString(thousandsSeparator = true): string {
@@ -210,6 +213,8 @@ export class Amount {
       if (str[0] == ".") {
         str = `0${str}`;
       }
+    } else if (thousandsSeparator) {
+      str = triplets(str).join(",");
     }
     return `${this.value < 0 ? "-" : ""}${str} ${this.commodity.id}`;
   }
@@ -271,7 +276,7 @@ export class Price {
     }
     const commodity = Commodity.find(parts[0].trim());
     const [value, dateString] = parts[1].split("@");
-    const date = dateString ? new Date(dateString.trim()) : new Date();
+    const date = dateString ? parseDate(dateString.trim()) : new Date();
     return new Price(commodity, date, Amount.parse(value.trim()), "unknown");
   }
 
@@ -302,8 +307,7 @@ export class Price {
 
 // template parser, e.g. price`USD: 1.33 CAD`
 export function price(strings: TemplateStringsArray): Price {
-  if (strings.length != 1)
-    throw new Error(`invalid amount template ${strings}`);
+  if (strings.length != 1) throw new Error(`invalid price template ${strings}`);
   return Price.parse(strings[0]);
 }
 
@@ -365,7 +369,7 @@ export function loadPrices(source: string | importedPrices) {
       }
       const price = new Price(
         commodity,
-        new Date(item.time),
+        parseDate(item.time),
         amount,
         item.location,
       );

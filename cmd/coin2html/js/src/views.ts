@@ -24,28 +24,36 @@ export enum AggregationStyle {
   Balances = "Balances", // balance at the end of the period
 }
 
+function defaultState() {
+  return {
+    // All these must be set after loading of data is finished, see initializeUI()
+    SelectedAccount: undefined as unknown as Account, // currently viewed account
+    AccountListRoot: undefined as unknown as Account, // account used to generate the account list
+    SelectedView: "Balance",
+    StartDate: new Date(),
+    EndDate: new Date(),
+    ShowClosedAccounts: false,
+    View: {
+      // Should we recurse into subaccounts
+      ShowSubAccounts: false,
+      ExcludeSubAccounts: [] as Account[],
+      ShowNotes: false, // Show notes in register view
+      Aggregate: "None" as keyof typeof Aggregation,
+      // How many largest subaccounts to show when aggregating.
+      AggregatedSubAccountMax: 5,
+      AggregationStyle: AggregationStyle.Flows as AggregationStyle,
+      ShowLocation: false, // Show transaction location info
+      BalanceDepth: 3, // How many levels of subaccounts to show in balance view
+    },
+  };
+}
+
 // UI State
-export const State = {
-  // All these must be set after loading of data is finished, see initializeUI()
-  SelectedAccount: undefined as unknown as Account, // currently viewed account
-  AccountListRoot: undefined as unknown as Account, // account used to generate the account list
-  SelectedView: "Balance",
-  StartDate: new Date(),
-  EndDate: new Date(),
-  ShowClosedAccounts: false,
-  View: {
-    // Should we recurse into subaccounts
-    ShowSubAccounts: false,
-    ExcludeSubAccounts: [] as Account[],
-    ShowNotes: false, // Show notes in register view
-    Aggregate: "None" as keyof typeof Aggregation,
-    // How many largest subaccounts to show when aggregating.
-    AggregatedSubAccountMax: 5,
-    AggregationStyle: AggregationStyle.Flows as AggregationStyle,
-    ShowLocation: false, // Show transaction location info
-    BalanceDepth: 3, // How many levels of subaccounts to show in balance view
-  },
-};
+export const State = defaultState();
+
+export function resetState() {
+  Object.assign(State, defaultState());
+}
 
 // Available view types by account category.
 // These define what is offered in the view drop-down.
@@ -100,7 +108,7 @@ export function addIncludeSubAccountsInput(containerSelector: string) {
   const container = select(containerSelector);
   container
     .append("label")
-    .property("for", "includeSubAccounts")
+    .attr("for", "includeSubAccounts")
     .text("SubAccounts");
   container
     .append("input")
@@ -116,7 +124,7 @@ export function addIncludeSubAccountsInput(containerSelector: string) {
 
 export function addIncludeNotesInput(containerSelector: string) {
   const container = select(containerSelector);
-  container.append("label").property("for", "includeNotes").text("Show Notes");
+  container.append("label").attr("for", "includeNotes").text("Show Notes");
   container
     .append("input")
     .on("change", (e) => {
@@ -131,10 +139,7 @@ export function addIncludeNotesInput(containerSelector: string) {
 
 export function addShowLocationInput(containerSelector: string) {
   const container = select(containerSelector);
-  container
-    .append("label")
-    .property("for", "showLocation")
-    .text("Show Location");
+  container.append("label").attr("for", "showLocation").text("Show Location");
   container
     .append("input")
     .on("change", (e) => {
@@ -149,10 +154,7 @@ export function addShowLocationInput(containerSelector: string) {
 
 export function addSubAccountMaxInput(containerSelector: string) {
   const container = select(containerSelector);
-  container
-    .append("label")
-    .property("for", "subAccountMax")
-    .text("SubAccount Max");
+  container.append("label").attr("for", "subAccountMax").text("SubAccount Max");
   container
     .append("input")
     .on("change", (e) => {
@@ -167,7 +169,7 @@ export function addSubAccountMaxInput(containerSelector: string) {
 
 export function addBalanceDepthInput(containerSelector: string) {
   const container = select(containerSelector);
-  container.append("label").property("for", "balanceDepth").text("Depth");
+  container.append("label").attr("for", "balanceDepth").text("Depth");
   container
     .append("input")
     .on("change", (e) => {
@@ -189,7 +191,7 @@ export function addAggregateInput(
   const opts = { includeNone: true }; // defaults
   Object.assign(opts, options);
   const container = select(containerSelector);
-  container.append("label").property("for", "aggregate").text("Aggregate");
+  container.append("label").attr("for", "aggregate").text("Aggregate");
   const aggregate = container.append("select").attr("id", "aggregate");
   aggregate.on("change", (e) => {
     const select = e.currentTarget as HTMLSelectElement;
@@ -237,10 +239,7 @@ export function addExcludedSubAccountsSpan(
   account: Account,
 ) {
   const container = select(containerSelector);
-  container
-    .append("label")
-    .property("for", "excludedSubAccounts")
-    .text("Exclude");
+  container.append("label").attr("for", "excludedSubAccounts").text("Exclude");
   const aggregate = container.append("span").attr("id", "excludedSubAccounts");
   aggregate
     .selectAll("span")

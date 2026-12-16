@@ -10,7 +10,9 @@ account Assets:Bank:Old
   closed 2020/02/01
 account Expenses:Food
 account Expenses:Rent
+account Expenses:Utilities
 account Income:Salary
+account Income:Bonus
 
 2020/01/05 Opening ; #init
   Assets:Bank:Checking   1,000.00 CAD = 1,000.00 CAD
@@ -43,6 +45,19 @@ account Income:Salary
 
 2020/03/20 Groceries ; #cat:food
   Expenses:Food            250.00 CAD
+  Assets:Bank:Checking
+
+2020/04/05 Q1 Bonus
+  Assets:Bank:Checking     400.00 CAD
+  Income:Bonus
+
+2020/04/10 Utilities & Groceries
+  Expenses:Utilities        80.00 CAD
+  Expenses:Food             60.00 CAD
+  Assets:Bank:Checking
+
+2020/04/20 More Groceries ; #cat:food
+  Expenses:Food             90.00 CAD
   Assets:Bank:Checking
 
 ; default hides closed accounts (Assets:Bank:Old closed 2020/02/01)
@@ -109,4 +124,123 @@ Expenses:Rent
   2020/01/01 |   0.00 CAD |     0.00 CAD |     0.00 CAD
   2020/02/01 | 500.00 CAD |   500.00 CAD |   500.00 CAD
   2020/03/01 | 500.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+Expenses:Utilities
+  2020/01/01 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+  2020/02/01 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+  2020/03/01 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+end test
+
+; children and postings with -x exclusion
+test children -x Assets:Bank:Savings 2020/03/31 Assets
+Assets:Bank
+Assets:Bank:Checking
+end test
+
+test postings -x Assets:Bank:Savings 2020/01/01 2020/02/29 Assets:Bank
+2020/01/05 | Assets:Bank:Checking | Opening   | 1,000.00 CAD | 1,000.00 CAD *
+2020/01/15 | Assets:Bank:Checking | Groceries |  -150.00 CAD |     850.00 CAD
+2020/02/01 | Assets:Bank:Checking | Feb Rent  |  -500.00 CAD |     350.00 CAD
+2020/02/15 | Assets:Bank:Checking | Groceries |  -100.00 CAD |     250.00 CAD
+end test
+
+; multi-posting month (April) and trailing empty month (May) carrying forward balance
+test groups monthly 2020/01/01 2020/06/01 Expenses
+Expenses:Food
+  2020/01/01 | 150.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/02/01 | 100.00 CAD | 250.00 CAD | 250.00 CAD
+  2020/03/01 | 250.00 CAD | 500.00 CAD | 500.00 CAD
+  2020/04/01 | 150.00 CAD | 650.00 CAD | 650.00 CAD
+  2020/05/01 |   0.00 CAD | 650.00 CAD | 650.00 CAD
+Expenses:Rent
+  2020/01/01 |   0.00 CAD |     0.00 CAD |     0.00 CAD
+  2020/02/01 | 500.00 CAD |   500.00 CAD |   500.00 CAD
+  2020/03/01 | 500.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+  2020/04/01 |   0.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+  2020/05/01 |   0.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+Expenses:Utilities
+  2020/01/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/02/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/03/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/04/01 | 80.00 CAD | 80.00 CAD | 80.00 CAD
+  2020/05/01 |  0.00 CAD | 80.00 CAD | 80.00 CAD
+end test
+
+; weekly, quarterly, and yearly posting groups
+test groups weekly 2020/01/01 2020/02/01 Expenses
+Expenses:Food
+  2020/01/05 |   0.00 CAD |   0.00 CAD |   0.00 CAD
+  2020/01/12 | 150.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/01/19 |   0.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/01/26 |   0.00 CAD | 150.00 CAD | 150.00 CAD
+Expenses:Rent
+  2020/01/05 |   0.00 CAD |   0.00 CAD |   0.00 CAD
+  2020/01/12 |   0.00 CAD |   0.00 CAD |   0.00 CAD
+  2020/01/19 |   0.00 CAD |   0.00 CAD |   0.00 CAD
+  2020/01/26 | 500.00 CAD | 500.00 CAD | 500.00 CAD
+Expenses:Utilities
+  2020/01/05 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+  2020/01/12 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+  2020/01/19 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+  2020/01/26 | 0.00 CAD | 0.00 CAD | 0.00 CAD
+end test
+
+test groups quarterly 2020/01/01 2020/07/01 Expenses
+Expenses:Food
+  2020/01/01 | 500.00 CAD | 500.00 CAD | 500.00 CAD
+  2020/04/01 | 150.00 CAD | 650.00 CAD | 650.00 CAD
+Expenses:Rent
+  2020/01/01 | 1,000.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+  2020/04/01 |     0.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+Expenses:Utilities
+  2020/01/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/04/01 | 80.00 CAD | 80.00 CAD | 80.00 CAD
+end test
+
+test groups yearly 2020/01/01 2021/01/01 Expenses
+Expenses:Food
+  2020/01/01 | 650.00 CAD | 650.00 CAD | 650.00 CAD
+Expenses:Rent
+  2020/01/01 | 1,000.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+Expenses:Utilities
+  2020/01/01 | 80.00 CAD | 80.00 CAD | 80.00 CAD
+end test
+
+; subgroups: top-N ranking with Other roll-up via sumAll, exclusion, and negated Income
+test subgroups -m 2 monthly 2020/01/01 2020/05/01 Expenses
+Expenses:Rent
+  2020/01/01 |   0.00 CAD |     0.00 CAD |     0.00 CAD
+  2020/02/01 | 500.00 CAD |   500.00 CAD |   500.00 CAD
+  2020/03/01 | 500.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+  2020/04/01 |   0.00 CAD | 1,000.00 CAD | 1,000.00 CAD
+Other
+  2020/01/01 | 150.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/02/01 | 100.00 CAD | 250.00 CAD | 250.00 CAD
+  2020/03/01 | 250.00 CAD | 500.00 CAD | 500.00 CAD
+  2020/04/01 | 230.00 CAD | 730.00 CAD | 730.00 CAD
+end test
+
+test subgroups -x Expenses:Rent -m 2 monthly 2020/01/01 2020/05/01 Expenses
+Expenses:Food
+  2020/01/01 | 150.00 CAD | 150.00 CAD | 150.00 CAD
+  2020/02/01 | 100.00 CAD | 250.00 CAD | 250.00 CAD
+  2020/03/01 | 250.00 CAD | 500.00 CAD | 500.00 CAD
+  2020/04/01 | 150.00 CAD | 650.00 CAD | 650.00 CAD
+Expenses:Utilities
+  2020/01/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/02/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/03/01 |  0.00 CAD |  0.00 CAD |  0.00 CAD
+  2020/04/01 | 80.00 CAD | 80.00 CAD | 80.00 CAD
+end test
+
+test subgroups -n -m 2 monthly 2020/01/01 2020/05/01 Income
+Income:Salary
+  2020/01/01 | -1,200.00 CAD | -1,200.00 CAD | -1,200.00 CAD
+  2020/02/01 |      0.00 CAD | -1,200.00 CAD | -1,200.00 CAD
+  2020/03/01 | -2,000.00 CAD | -3,200.00 CAD | -3,200.00 CAD
+  2020/04/01 |      0.00 CAD | -3,200.00 CAD | -3,200.00 CAD
+Income:Bonus
+  2020/01/01 |    0.00 CAD |    0.00 CAD |    0.00 CAD
+  2020/02/01 |    0.00 CAD |    0.00 CAD |    0.00 CAD
+  2020/03/01 |    0.00 CAD |    0.00 CAD |    0.00 CAD
+  2020/04/01 | -400.00 CAD | -400.00 CAD | -400.00 CAD
 end test

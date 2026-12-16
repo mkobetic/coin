@@ -6,6 +6,12 @@
 			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:1",
 			"name": "Canadian Dollar"
 		},
+		"JPY": {
+			"decimals": 0,
+			"id": "JPY",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:14",
+			"name": "Japanese Yen"
+		},
 		"SHRS": {
 			"decimals": 4,
 			"id": "SHRS",
@@ -23,44 +29,65 @@
 		{
 			"commodity": "USD",
 			"currency": "CAD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:14",
-			"time": "2020/01/01",
-			"value": "1.30 CAD"
-		},
-		{
-			"commodity": "SHRS",
-			"currency": "USD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:17",
-			"time": "2020/01/01",
-			"value": "20.00 USD"
-		},
-		{
-			"commodity": "USD",
-			"currency": "CAD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:15",
-			"time": "2020/01/20",
-			"value": "1.30 CAD"
-		},
-		{
-			"commodity": "SHRS",
-			"currency": "USD",
 			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:18",
+			"time": "2020/01/01",
+			"value": "1.30 CAD"
+		},
+		{
+			"commodity": "SHRS",
+			"currency": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:21",
+			"time": "2020/01/01",
+			"value": "20.00 USD"
+		},
+		{
+			"commodity": "USD",
+			"currency": "JPY",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:24",
+			"time": "2020/01/01",
+			"value": "100 JPY"
+		},
+		{
+			"commodity": "USD",
+			"currency": "CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:19",
+			"time": "2020/01/20",
+			"value": "1.30 CAD"
+		},
+		{
+			"commodity": "SHRS",
+			"currency": "USD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:22",
 			"time": "2020/01/20",
 			"value": "20.00 USD"
 		},
 		{
 			"commodity": "USD",
+			"currency": "JPY",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:25",
+			"time": "2020/01/20",
+			"value": "100 JPY"
+		},
+		{
+			"commodity": "USD",
 			"currency": "CAD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:16",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:20",
 			"time": "2020/03/01",
 			"value": "1.40 CAD"
 		},
 		{
 			"commodity": "SHRS",
 			"currency": "USD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:19",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:23",
 			"time": "2020/03/01",
 			"value": "25.00 USD"
+		},
+		{
+			"commodity": "USD",
+			"currency": "JPY",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:26",
+			"time": "2020/03/01",
+			"value": "50 JPY"
 		}
 	],
 	"accounts": {
@@ -79,23 +106,43 @@
 		"Assets:Investments:CAD": {
 			"commodity": "CAD",
 			"fullName": "Assets:Investments:CAD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:21",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:28",
 			"name": "CAD",
 			"parent": "Assets:Investments"
 		},
 		"Assets:Investments:SHRS": {
 			"commodity": "SHRS",
 			"fullName": "Assets:Investments:SHRS",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:25",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:32",
 			"name": "SHRS",
 			"parent": "Assets:Investments"
 		},
 		"Assets:Investments:USD": {
 			"commodity": "USD",
 			"fullName": "Assets:Investments:USD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:23",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:30",
 			"name": "USD",
 			"parent": "Assets:Investments"
+		},
+		"Assets:Reserve": {
+			"commodity": "CAD",
+			"fullName": "Assets:Reserve",
+			"name": "Reserve",
+			"parent": "Assets"
+		},
+		"Assets:Reserve:CAD": {
+			"commodity": "CAD",
+			"fullName": "Assets:Reserve:CAD",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:34",
+			"name": "CAD",
+			"parent": "Assets:Reserve"
+		},
+		"Assets:Reserve:JPY": {
+			"commodity": "JPY",
+			"fullName": "Assets:Reserve:JPY",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:36",
+			"name": "JPY",
+			"parent": "Assets:Reserve"
 		},
 		"Equity": {
 			"commodity": "CAD",
@@ -106,7 +153,7 @@
 		"Equity:Opening": {
 			"commodity": "CAD",
 			"fullName": "Equity:Opening",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:27",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:38",
 			"name": "Opening",
 			"parent": "Equity"
 		},
@@ -125,7 +172,7 @@
 	"transactions": [
 		{
 			"description": "Initial Funding",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:30",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:41",
 			"posted": "2020/01/05",
 			"postings": [
 				{
@@ -144,7 +191,7 @@
 		},
 		{
 			"description": "Buy USD",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:34",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:45",
 			"posted": "2020/01/10",
 			"postings": [
 				{
@@ -163,7 +210,7 @@
 		},
 		{
 			"description": "Buy Shares",
-			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:38",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:49",
 			"posted": "2020/01/15",
 			"postings": [
 				{
@@ -177,6 +224,44 @@
 					"balance": "-100.00 USD",
 					"balance_asserted": false,
 					"quantity": "-200.00 USD"
+				}
+			]
+		},
+		{
+			"description": "Reserve Funding",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:53",
+			"posted": "2020/02/01",
+			"postings": [
+				{
+					"account": "Assets:Reserve:CAD",
+					"balance": "1234567.89 CAD",
+					"balance_asserted": false,
+					"quantity": "1234567.89 CAD"
+				},
+				{
+					"account": "Equity:Opening",
+					"balance": "-1235567.89 CAD",
+					"balance_asserted": false,
+					"quantity": "-1234567.89 CAD"
+				}
+			]
+		},
+		{
+			"description": "Buy Yen",
+			"location": "cmd/coin2html/js/spec/fixtures/multicurrency.test:57",
+			"posted": "2020/02/05",
+			"postings": [
+				{
+					"account": "Assets:Reserve:JPY",
+					"balance": "1234567 JPY",
+					"balance_asserted": false,
+					"quantity": "1234567 JPY"
+				},
+				{
+					"account": "Equity:Opening",
+					"balance": "-1251617.26 CAD",
+					"balance_asserted": false,
+					"quantity": "-16049.37 CAD"
 				}
 			]
 		}

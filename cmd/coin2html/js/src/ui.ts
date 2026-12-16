@@ -7,7 +7,7 @@ import {
   MinDate,
   Roots,
 } from "./account";
-import { dateToString, decodeImportedData } from "./utils";
+import { dateToString, decodeImportedData, parseDate } from "./utils";
 import {
   EndDateInput,
   RootAccountSelect,
@@ -29,31 +29,31 @@ async function getImportedData(id: string): Promise<string> {
 async function initializeUI() {
   // Need to load before initializing the UI state.
   loadJournal(await getImportedData("importedJournal"));
-  State.SelectedAccount = Accounts.Assets;
+  State.SelectedAccount = Accounts.Assets ?? Roots[0];
   State.SelectedView = Object.keys(Views.Assets)[0];
   State.StartDate = MinDate;
   State.EndDate = MaxDate;
   State.ShowClosedAccounts = false;
 
-  const minDate = dateToString(new Date(MinDate.getFullYear(), 1, 1));
-  const maxDate = dateToString(new Date(MaxDate.getFullYear() + 1, 1, 1));
+  const minDate = dateToString(new Date(MinDate.getFullYear(), 0, 1));
+  const maxDate = dateToString(new Date(MaxDate.getFullYear() + 1, 0, 1));
   select(EndDateInput)
-    .property("valueAsDate", State.EndDate)
+    .property("value", dateToString(State.EndDate))
     .property("min", minDate)
     .property("max", maxDate)
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.EndDate = new Date(input.value);
+      State.EndDate = parseDate(input.value);
       updateAggregationForTimeRange();
       updateView();
     });
   select(StartDateInput)
-    .property("valueAsDate", State.StartDate)
+    .property("value", dateToString(State.StartDate))
     .property("min", minDate)
     .property("max", maxDate)
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.StartDate = new Date(input.value);
+      State.StartDate = parseDate(input.value);
       updateAggregationForTimeRange();
       updateView();
     });

@@ -84,7 +84,7 @@ function viewRegisterAggregated(
   if (options.aggregatedTotal) labels.push("Cum.Total");
   const table = addTableWithHeader(containerSelector, labels);
   const data = groupBy(
-    account.postings,
+    trimToDateRange(account.postings, State.StartDate, State.EndDate),
     groupKey,
     (p) => p.transaction.posted,
     account.commodity,
@@ -186,9 +186,9 @@ function viewRegisterAggregatedWithSubAccounts(
         row.map((g) => [g, (g) => balanceOrSum(g).toString(), "amount"]);
       // prepend date
       columns.unshift([row[0], (g) => dateToString(g.date), "date"]);
-      // append total correctly
+      // append cumulative total
       if (options.aggregatedTotal)
-        columns.push([total, (g) => balanceOrSum(g).toString(), "amount"]);
+        columns.push([total, (g) => g.total.toString(), "amount"]);
       return columns;
     })
     .join("td")
@@ -275,7 +275,7 @@ export function renderPostings(
       .selectAll("td")
       .data((p) => [p.transaction.notes])
       .join("td")
-      .attr("colspan", 5)
+      .attr("colspan", options.showLocation ? 6 : 5)
       .text((notes) => (notes ? notes.join("; ") : ""));
     // need to resort the rows so that the note rows are next to the data rows
     // the index is set on the Postings with the data rows above
@@ -291,9 +291,14 @@ function viewRegisterFullWithSubAccounts(
   account: Account,
   options: {
     negated: boolean;
+    exclude: Account[];
   },
 ) {
-  const data = account.withAllChildPostings(State.StartDate, State.EndDate);
+  const data = account.withAllChildPostings(
+    State.StartDate,
+    State.EndDate,
+    options.exclude,
+  );
   renderPostingsWithSubAccounts(account, data, containerSelector, {
     ...options,
     showLocation: State.View.ShowLocation,
@@ -358,7 +363,7 @@ export function renderPostingsWithSubAccounts(
       .selectAll("td")
       .data((p) => [p.transaction.notes])
       .join("td")
-      .attr("colspan", 5)
+      .attr("colspan", options.showLocation ? 6 : 5)
       .text((notes) => (notes ? notes.join("; ") : ""));
     // need to resort the rows so that the note rows are next to the data rows
     // the index is set on the Postings with the data rows above

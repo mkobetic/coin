@@ -11,12 +11,19 @@ commodity SHRS
   note US Equity Shares
   format 1,000.0000 SHRS
 
+commodity JPY
+  note Japanese Yen
+  format 1,000 JPY
+
 P 2020/01/01 USD 1.30 CAD
 P 2020/01/20 USD 1.30 CAD
 P 2020/03/01 USD 1.40 CAD
 P 2020/01/01 SHRS 20.00 USD
 P 2020/01/20 SHRS 20.00 USD
 P 2020/03/01 SHRS 25.00 USD
+P 2020/01/01 USD 100 JPY
+P 2020/01/20 USD 100 JPY
+P 2020/03/01 USD 50 JPY
 
 account Assets:Investments:CAD
   commodity CAD
@@ -24,6 +31,10 @@ account Assets:Investments:USD
   commodity USD
 account Assets:Investments:SHRS
   commodity SHRS
+account Assets:Reserve:CAD
+  commodity CAD
+account Assets:Reserve:JPY
+  commodity JPY
 account Equity:Opening
   commodity CAD
 
@@ -38,6 +49,14 @@ account Equity:Opening
 2020/01/15 Buy Shares
   Assets:Investments:SHRS     10.0000 SHRS
   Assets:Investments:USD    -200.00 USD
+
+2020/02/01 Reserve Funding
+  Assets:Reserve:CAD      1,234,567.89 CAD
+  Equity:Opening
+
+2020/02/05 Buy Yen
+  Assets:Reserve:JPY      1,234,567 JPY
+  Equity:Opening         -16,049.37 CAD
 
 ; 1-hop direct conversion (SHRS -> USD) at early and late dates
 test convert 2020/01/10 10.0000 SHRS USD
@@ -75,4 +94,44 @@ Assets:Investments      |     0.00 CAD | 1,080.00 CAD
 Assets:Investments:CAD  |   870.00 CAD |   870.00 CAD
 Assets:Investments:SHRS | 10.0000 SHRS | 10.0000 SHRS
 Assets:Investments:USD  |  -100.00 USD |  -100.00 USD
+end test
+
+; pre-range date clamping (before earliest price on 2020/01/01)
+test convert 2019/12/01 10.0000 SHRS USD
+200.00 USD (SHRS => USD)
+end test
+
+; 0-decimal commodity conversions (direct reverse and 2-hop)
+test convert 2020/01/10 1,000 JPY USD
+10.00 USD (JPY => USD)
+end test
+
+test convert 2020/03/15 1,000 JPY CAD
+30.00 CAD (JPY => USD => CAD)
+end test
+
+; multi-comma CAD and 0-decimal JPY balances roll-up
+test balances 2020/03/31 Assets:Reserve
+Assets:Reserve     |         0.00 CAD | 1,271,604.90 CAD
+Assets:Reserve:CAD | 1,234,567.89 CAD | 1,234,567.89 CAD
+Assets:Reserve:JPY |    1,234,567 JPY |    1,234,567 JPY
+end test
+
+; mixed-currency subgroups with Other roll-up into parent CAD commodity
+test subgroups -m 2 monthly 2020/01/01 2020/04/01 Assets:Investments
+Assets:Investments:CAD
+  2020/01/01 | 870.00 CAD | 870.00 CAD | 870.00 CAD
+  2020/02/01 |   0.00 CAD | 870.00 CAD | 870.00 CAD
+  2020/03/01 |   0.00 CAD | 870.00 CAD | 870.00 CAD
+Other
+  2020/01/01 | 130.00 CAD | 130.00 CAD | 130.00 CAD
+  2020/02/01 |   0.00 CAD | 210.00 CAD | 210.00 CAD
+  2020/03/01 |   0.00 CAD | 210.00 CAD | 210.00 CAD
+end test
+
+; multi-currency topN ordered by converted CAD magnitude
+test top 3 CAD 2020/01/01 2020/04/01 Assets:Investments
+2020/01/05 | Assets:Investments:CAD  | Initial Funding | 1,000.00 CAD
+2020/01/15 | Assets:Investments:SHRS | Buy Shares      | 10.0000 SHRS
+2020/01/15 | Assets:Investments:USD  | Buy Shares      |  -200.00 USD
 end test
