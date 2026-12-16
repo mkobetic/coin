@@ -2,15 +2,21 @@ package check
 
 import (
 	"fmt"
+	"io"
 	"os"
+)
+
+var (
+	Output io.Writer = os.Stderr
+	Exit             = os.Exit
 )
 
 func If(holds bool, format string, args ...interface{}) {
 	if holds {
 		return
 	}
-	fmt.Fprintf(os.Stderr, format+"\n", args...)
-	os.Exit(1)
+	fmt.Fprintf(Output, format+"\n", args...)
+	Exit(1)
 }
 
 var OK = If
@@ -29,6 +35,6 @@ func Includes(list []string, s string, format string, args ...interface{}) {
 			return
 		}
 	}
-	fmt.Fprint(os.Stderr, "Bad value %s\n"+format, append([]interface{}{s}, args...))
-	os.Exit(1)
+	fmt.Fprintf(Output, "Bad value %s\n"+format+"\n", append([]interface{}{s}, args...)...)
+	Exit(1)
 }

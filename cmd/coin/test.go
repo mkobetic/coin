@@ -41,8 +41,14 @@ func (cmd *cmdTest) init() {
 }
 
 func (cmd *cmdTest) execute(f io.Writer) {
+	if !cmd.run(f) {
+		check.Exit(1)
+	}
+}
+
+func (cmd *cmdTest) run(f io.Writer) bool {
 	if len(coin.Tests) == 0 {
-		return
+		return true
 	}
 	lastTestFile := file(coin.Tests[0])
 	var toUpdate []*coin.Test
@@ -69,14 +75,14 @@ func (cmd *cmdTest) execute(f io.Writer) {
 		}
 		if len(args) == 0 {
 			fmt.Fprintf(os.Stderr, "FAIL: test item is missing command %s\n", t.Location())
-			return
+			return false
 		}
 		// fmt.Println(args)
 		// continue
 		command, found := aliases[args[0]]
 		if !found {
 			fmt.Fprintf(os.Stderr, "FAIL: command unknown: %s %s\n", args[0], t.Location())
-			return
+			return false
 		}
 		command = command.newCommand(command.Name())
 		if len(args) > 1 {
@@ -122,6 +128,7 @@ func (cmd *cmdTest) execute(f io.Writer) {
 		}
 		fmt.Fprintf(f, "%s %s\n", result, lastTestFile)
 	}
+	return success
 }
 
 func file(t *coin.Test) string {

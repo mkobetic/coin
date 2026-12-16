@@ -70,3 +70,45 @@ func Test_MergeTotalsTimeOnly(t *testing.T) {
 		)
 	})
 }
+
+func Test_TimeTotalAndAccountTotalsHelpers(t *testing.T) {
+	day := coin.MustParseDate("2025/01/15")
+
+	// Empty timeTotal
+	empty := &timeTotal{Time: day}
+	assert.True(t, empty.Commodity() == nil)
+
+	// Category-map timeTotal: Copy(false), Copy(true), Commodity(), String()
+	cat := &timeTotal{
+		Time: day,
+		totals: map[string]*coin.Amount{
+			"food": coin.MustParseAmount("25.00", CAD),
+		},
+	}
+	assert.Equal(t, cat.Commodity(), CAD)
+	assert.Equal(t, cat.String(), "2025/01/15: { food: 25.00 }")
+
+	cpFull := cat.Copy(false)
+	assert.Equal(t, cpFull.totals["food"].String(), "25.00")
+	cpKeys := cat.Copy(true)
+	assert.Equal(t, cpKeys.totals["food"].String(), "0.00")
+
+	// timeTotals.String edge cases: nil, 0-all category map, 1 element
+	var nilTS *timeTotals
+	assert.Equal(t, nilTS.String(), "nil()")
+	catTS := &timeTotals{current: cat}
+	assert.Equal(t, catTS.String(), "1(food ...)")
+	singleTS := makeTimeTotals(&month, "2025/01/01:10")
+	assert.Equal(t, singleTS.String(), "1(2025/01/01)")
+
+	// accountTotals.String & validate
+	acc := &coin.Account{Name: "Food", FullName: "Expenses:Food", Commodity: CAD}
+	ats := accountTotals{
+		acc: singleTS,
+		nil: makeTimeTotals(&month, "2025/01/01:5"),
+	}
+	s := ats.String()
+	assert.True(t, strings.Contains(s, "Food:1(2025/01/01)"))
+	assert.True(t, strings.Contains(s, "nil:1(2025/01/01)"))
+	ats.validate()
+}

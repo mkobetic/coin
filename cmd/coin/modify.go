@@ -101,6 +101,8 @@ func (cmd *cmdModify) execute(f io.Writer) {
 			t.Write(tf, false, cmd.thousandSep)
 			fmt.Fprintln(tf)
 		}
+		err = tf.Close()
+		check.NoError(err, "closing temp file")
 		err = os.Remove(fn)
 		check.NoError(err, "deleting old file")
 		err = os.Rename(tf.Name(), fn)
@@ -133,6 +135,7 @@ func (cmd *cmdModify) modify(t *coin.Transaction) (modified bool) {
 	}
 	if len(cmd.setTTag) > 0 {
 		t.Notes = addTagLine(t.Notes, cmd.setTTag)
+		modified = true
 	}
 	return modified
 }

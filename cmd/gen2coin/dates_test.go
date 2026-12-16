@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand"
 	"strings"
 	"testing"
 	"time"
@@ -56,5 +57,35 @@ func Test_DateGen(t *testing.T) {
 			b.WriteString(d.Format("06/01/02 Mon"))
 		}
 		assert.Equal(t, b.String(), tc.exp, "%d: %s", i, tc.name)
+	}
+}
+
+func Test_DateGenEdgeCases(t *testing.T) {
+	origRnd := rnd
+	t.Cleanup(func() { rnd = origRnd })
+	rnd = rand.New(rand.NewSource(7))
+
+	// end before begin yields empty slice
+	assert.Equal(t, len(weekly(1, 1, time.Monday)(d("21/02/01"), d("21/01/01"))), 0)
+	assert.Equal(t, len(monthly(1, 1, 15)(d("21/02/01"), d("21/01/01"))), 0)
+
+	// weekly with empty days (defaults to anyday), interval <= 0 (clamped to 1), random count < len(days)
+	wDates := weekly(2, 0)(d("21/01/03"), d("21/01/16"))
+	assert.Equal(t, len(wDates), 4)
+	for i := 1; i < len(wDates); i++ {
+		assert.True(t, wDates[i-1].Before(wDates[i]))
+	}
+
+	// monthly with empty days, interval <= 0 (clamped to 1), leap-year Feb 2020 (29 days) vs 2021 (28 days)
+	febLeap := monthly(31, 0)(d("20/02/01"), d("20/02/29"))
+	assert.Equal(t, len(febLeap), 29)
+	febNonLeap := monthly(31, 0)(d("21/02/01"), d("21/02/28"))
+	assert.Equal(t, len(febNonLeap), 28)
+
+	// monthly random count < len(picks)
+	mRand := monthly(2, 1)(d("21/01/01"), d("21/03/31"))
+	assert.Equal(t, len(mRand), 6)
+	for i := 1; i < len(mRand); i++ {
+		assert.True(t, mRand[i-1].Before(mRand[i]))
 	}
 }

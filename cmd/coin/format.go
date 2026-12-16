@@ -58,6 +58,8 @@ func (cmd *cmdFormat) execute(f io.Writer) {
 		}
 		cmd.writeTransactions(f)
 		if cmd.replace {
+			err = tf.Close()
+			check.NoError(err, "closing temp file")
 			err = os.Remove(fn)
 			check.NoError(err, "deleting old file")
 			err = os.Rename(tf.Name(), fn)

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math/big"
-	"math/rand"
 	"strings"
 	"time"
 
@@ -81,7 +80,7 @@ func newRule(dates dateGen, payees, from, to string, min, max int) *rule {
 func (r *rule) generateTransactions(begin, end time.Time) samples {
 	var transactions samples
 	for _, posted := range r.dates(begin, end) {
-		payee := r.payees[rand.Intn(len(r.payees))]
+		payee := r.payees[rnd.Intn(len(r.payees))]
 		t := &coin.Transaction{
 			Posted:      posted,
 			Description: payee}

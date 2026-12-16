@@ -11,6 +11,7 @@ LDFLAGS += -X "github.com/mkobetic/coin.GoVersion=$(GO_VERSION)"
 
 BUILD := CGO_ENABLED=0 go install
 TEST := CGO_ENABLED=0 go test
+GO_PKGS = $(shell go list -f '{{.ImportPath}}' ./... | grep -v node_modules | sed 's|^github.com/mkobetic/coin|.|')
 
 BINARIES := coin gc2coin ofx2coin csv2coin gen2coin coin2html
 
@@ -50,7 +51,7 @@ cmd/coin2html/js/dist/body.html:
 	go generate ./cmd/coin2html
 
 test-go: cmd/coin2html/js/dist/body.html
-	$(TEST) ./...
+	$(TEST) $(GO_PKGS)
 
 test-fixtures: export COIN_TESTS=./tests
 test-fixtures:
@@ -63,13 +64,13 @@ fmt:
 	gofmt -s -l -w .
 
 lint:
-	golangci-lint run ./...
+	golangci-lint run $(GO_PKGS)
 
-cover:
-	$(TEST) -cover ./...
+cover: cmd/coin2html/js/dist/body.html
+	$(TEST) -cover $(GO_PKGS)
 
-browse-coverage:
-	$(TEST) -coverprofile=/tmp/coverage.out ./...
+browse-coverage: cmd/coin2html/js/dist/body.html
+	$(TEST) -coverpkg=$(shell echo $(GO_PKGS) | tr ' ' ',') -coverprofile=/tmp/coverage.out $(GO_PKGS)
 	go tool cover -html=/tmp/coverage.out
 
 setup-ts:

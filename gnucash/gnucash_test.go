@@ -1,8 +1,11 @@
 package gnucash
 
 import (
+	"compress/gzip"
 	"encoding/xml"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mkobetic/coin"
@@ -28,6 +31,8 @@ func Test_Amount(t *testing.T) {
 }
 
 func Test_Unmarshaling(t *testing.T) {
+	coin.Reset()
+	t.Cleanup(coin.Reset)
 	db := Gnucash{Book: Book{}}
 	err := xml.Unmarshal(Sample, &db)
 	if err != nil {
@@ -96,6 +101,62 @@ func Test_KvpValue(t *testing.T) {
 	assert.Equal(t, v.Key, "mykey")
 	assert.Equal(t, v.Value.Type, "mytype")
 	assert.Equal(t, v.Value.Value, "myvalue")
+}
+
+func Test_LoadGzipAndErrors(t *testing.T) {
+	coin.Reset()
+	t.Cleanup(coin.Reset)
+
+	dir := t.TempDir()
+	gzPath := filepath.Join(dir, "sample.gnucash")
+	f, err := os.Create(gzPath)
+	assert.NoError(t, err)
+	zw := gzip.NewWriter(f)
+	_, err = zw.Write(Sample)
+	assert.NoError(t, err)
+	assert.NoError(t, zw.Close())
+	assert.NoError(t, f.Close())
+
+	book := Load(gzPath)
+	assert.NotNil(t, book)
+	assert.Equal(t, len(coin.Commodities), 3)
+	assert.Equal(t, len(coin.Prices), 3)
+	assert.Equal(t, len(coin.Transactions), 4)
+
+	mustPanic := func(name string, fn func()) {
+		t.Helper()
+		defer func() {
+			if r := recover(); r == nil {
+				t.Errorf("%s: expected panic", name)
+			}
+		}()
+		fn()
+	}
+
+	// Missing file
+	mustPanic("missing file", func() { Load(filepath.Join(dir, "nope.gnucash")) })
+
+	// Non-gzip file
+	plainPath := filepath.Join(dir, "plain.gnucash")
+	assert.NoError(t, os.WriteFile(plainPath, []byte("not gzip"), 0o600))
+	mustPanic("non-gzip file", func() { Load(plainPath) })
+
+	// Gzipped invalid XML
+	badXMLPath := filepath.Join(dir, "badxml.gnucash")
+	f2, err := os.Create(badXMLPath)
+	assert.NoError(t, err)
+	zw2 := gzip.NewWriter(f2)
+	_, err = zw2.Write([]byte("<gnc-v2><broken"))
+	assert.NoError(t, err)
+	assert.NoError(t, zw2.Close())
+	assert.NoError(t, f2.Close())
+	mustPanic("invalid xml", func() { Load(badXMLPath) })
+
+	// mustParseTimeStamp & mustParseAmount panic paths
+	cad := &coin.Commodity{Id: "CAD", Decimals: 2}
+	mustPanic("bad timestamp", func() { mustParseTimeStamp("not-a-timestamp") })
+	mustPanic("bad fraction", func() { mustParseAmount("1234", cad) })
+	mustPanic("zero denominator", func() { mustParseAmount("100/0", cad) })
 }
 
 var Sample = []byte(`

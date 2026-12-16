@@ -1,6 +1,5 @@
 ### Features
 
-- thousand separator in amounts
 - check for account/cc numbers in transactions
 - balance: last reconciled posting date
 - register: sorting by quantity to aid finding largest transactions

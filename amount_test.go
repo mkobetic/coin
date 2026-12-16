@@ -1,6 +1,7 @@
 package coin
 
 import (
+	"bytes"
 	"fmt"
 	"math/big"
 	"testing"
@@ -147,4 +148,86 @@ func mustParseBigInt(s string) *big.Int {
 	i := new(big.Int)
 	i.SetString(s, 10)
 	return i
+}
+
+func Test_AmountHelpersAndFormatting(t *testing.T) {
+	c2 := &Commodity{Id: "CAD", Decimals: 2}
+	c4 := &Commodity{Id: "NBC814", Decimals: 4}
+
+	// NewZeroAmount & IsZero (including nil)
+	var nilAmt *Amount
+	assert.True(t, nilAmt.IsZero())
+	z := NewZeroAmount(c2)
+	assert.True(t, z.IsZero())
+	assert.Equal(t, z.String(), "0.00")
+
+	// Copy & Negated do not alias underlying big.Int
+	a := MustParseAmount("12.50", c2)
+	cp := a.Copy()
+	neg := a.Negated()
+	assert.True(t, cp.IsEqual(a))
+	assert.Equal(t, neg.String(), "-12.50")
+	assert.NoError(t, cp.AddIn(MustParseAmount("1.00", c2)))
+	assert.Equal(t, a.String(), "12.50")
+	assert.Equal(t, cp.String(), "13.50")
+
+	// Comparisons & magnitude
+	small := MustParseAmount("-5.00", c2)
+	bigNeg := MustParseAmount("-20.00", c2)
+	assert.True(t, bigNeg.IsLessThan(small))
+	assert.True(t, small.IsMoreThan(bigNeg))
+	assert.True(t, bigNeg.IsBigger(a))
+	assert.True(t, small.IsSmaller(a))
+	assert.Equal(t, bigNeg.Magnitude().Int64(), int64(2000))
+
+	// Format flags: %#v, space flag, left-align flag
+	assert.Equal(t, fmt.Sprintf("%#v", a), "1250/(10^2) CAD")
+	assert.Equal(t, fmt.Sprintf("% a", a), " 12.50")
+	assert.Equal(t, fmt.Sprintf("% a", small), "-5.00")
+	assert.Equal(t, fmt.Sprintf("%-8a", a), "12.50   ")
+
+	// Write (ledger=false and ledger=true)
+	a4 := MustParseAmount("1.2345", c4)
+	var buf bytes.Buffer
+	assert.NoError(t, a4.Write(&buf, false))
+	assert.Equal(t, buf.String(), "1.2345 NBC814")
+	buf.Reset()
+	assert.NoError(t, a4.Write(&buf, true))
+	assert.Equal(t, buf.String(), `1.2345 "NBC814"`)
+}
+
+func Test_AmountAddInCrossCommodityAndDecimals(t *testing.T) {
+	c2 := &Commodity{Id: "CAD", Decimals: 2}
+	c4 := &Commodity{Id: "SHRS", Decimals: 4}
+	cOther := &Commodity{Id: "EUR", Decimals: 2}
+
+	// adjustedTo scaling up (2 -> 4) and scaling down (4 -> 2)
+	a2 := MustParseAmount("1.25", c2)
+	a4 := MustParseAmount("2.3456", c4)
+	assert.Equal(t, a2.adjustedTo(a4).Int64(), int64(12500))
+	assert.Equal(t, a4.adjustedTo(a2).Int64(), int64(234))
+
+	// AddIn across commodities via price conversion
+	c4.AddPrice(&Price{Commodity: c4, Currency: c2, Value: MustParseAmount("2.00", c2)})
+	total := MustParseAmount("10.00", c2)
+	assert.NoError(t, total.AddIn(MustParseAmount("3.0000", c4)))
+	assert.Equal(t, total.String(), "16.00")
+
+	// AddIn across commodities with no conversion path returns error
+	err := total.AddIn(MustParseAmount("5.00", cOther))
+	assert.True(t, err != nil)
+}
+
+func Test_ParseAmountErrors(t *testing.T) {
+	c2 := &Commodity{Id: "CAD", Decimals: 2}
+	for _, bad := range []string{"abc", "1.2.3", "1.abc"} {
+		_, err := parseAmount(bad, c2)
+		assert.True(t, err != nil, "expected parseAmount(%q) error", bad)
+	}
+	defer func() {
+		if r := recover(); r == nil {
+			t.Errorf("MustParseAmount should have panicked on invalid input")
+		}
+	}()
+	MustParseAmount("1.2.3", c2)
 }

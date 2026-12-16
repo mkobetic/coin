@@ -32,11 +32,11 @@ func init() {
 	}
 }
 
-func next(fn string) (*os.File, func()) {
-	if coin.DB == "" {
-		return os.Stdout, func() {}
+func next(outDir, fn string, stdout io.Writer) (io.Writer, func()) {
+	if outDir == "" {
+		return stdout, func() {}
 	}
-	fn = filepath.Join(coin.DB, fn)
+	fn = filepath.Join(outDir, fn)
 	f, err := os.Create(fn)
 	if err != nil {
 		panic(err)
@@ -57,13 +57,16 @@ func main() {
 		os.Exit(1)
 	}
 	gnucash.Load(*gnucashDB)
-	f, done := next(coin.CommoditiesFilename)
-	defer done()
+	export(coin.DB, *yearly, *ledger, os.Stdout)
+}
+
+func export(outDir string, yearly, ledger bool, stdout io.Writer) {
+	f, done := next(outDir, coin.CommoditiesFilename, stdout)
 	coin.CommoditiesDo(func(c *coin.Commodity) {
 		if c.Name == "template" {
 			return
 		}
-		err := c.Write(f, *ledger)
+		err := c.Write(f, ledger)
 		if err != nil {
 			panic(err)
 		}
@@ -72,33 +75,34 @@ func main() {
 			panic(err)
 		}
 	})
+	done()
 
 	// Assume prices are sorted by date
-	var year int
-	if *yearly {
-		year := coin.Prices[0].Time.Year()
-		f, done = next(strconv.Itoa(year) + coin.PricesExtension)
-		defer done()
-	} else {
-		f, done = next(coin.PricesFilename)
-		defer done()
-	}
-	for _, p := range coin.Prices {
-		if *yearly && p.Time.Year() != year {
-			year = p.Time.Year()
-			f, done = next(strconv.Itoa(year) + coin.PricesExtension)
-			defer done()
+	if len(coin.Prices) > 0 {
+		var year int
+		if yearly {
+			year = coin.Prices[0].Time.Year()
+			f, done = next(outDir, strconv.Itoa(year)+coin.PricesExtension, stdout)
+		} else {
+			f, done = next(outDir, coin.PricesFilename, stdout)
 		}
-		err := p.Write(f, *ledger)
-		if err != nil {
-			panic(err)
+		for _, p := range coin.Prices {
+			if yearly && p.Time.Year() != year {
+				done()
+				year = p.Time.Year()
+				f, done = next(outDir, strconv.Itoa(year)+coin.PricesExtension, stdout)
+			}
+			err := p.Write(f, ledger)
+			if err != nil {
+				panic(err)
+			}
 		}
+		done()
 	}
 
-	f, done = next(coin.AccountsFilename)
-	defer done()
+	f, done = next(outDir, coin.AccountsFilename, stdout)
 	coin.AccountsDo(func(a *coin.Account) {
-		err := a.Write(f, *ledger)
+		err := a.Write(f, ledger)
 		if err != nil {
 			panic(err)
 		}
@@ -107,29 +111,31 @@ func main() {
 			panic(err)
 		}
 	})
+	done()
 
-	if *yearly {
-		year := coin.Transactions[0].Posted.Year()
-		f, done = next(strconv.Itoa(year) + coin.TransactionsExtension)
-		defer done()
-	} else {
-		f, done = next(coin.TransactionsFilename)
-		defer done()
+	if len(coin.Transactions) > 0 {
+		var year int
+		if yearly {
+			year = coin.Transactions[0].Posted.Year()
+			f, done = next(outDir, strconv.Itoa(year)+coin.TransactionsExtension, stdout)
+		} else {
+			f, done = next(outDir, coin.TransactionsFilename, stdout)
+		}
+		for _, p := range coin.Transactions {
+			if yearly && p.Posted.Year() != year {
+				done()
+				year = p.Posted.Year()
+				f, done = next(outDir, strconv.Itoa(year)+coin.TransactionsExtension, stdout)
+			}
+			err := p.Write(f, ledger, false)
+			if err != nil {
+				panic(err)
+			}
+			_, err = io.WriteString(f, "\n")
+			if err != nil {
+				panic(err)
+			}
+		}
+		done()
 	}
-	for _, p := range coin.Transactions {
-		if *yearly && p.Posted.Year() != year {
-			year = p.Posted.Year()
-			f, done = next(strconv.Itoa(year) + coin.TransactionsExtension)
-			defer done()
-		}
-		err := p.Write(f, *ledger, false)
-		if err != nil {
-			panic(err)
-		}
-		_, err = io.WriteString(f, "\n")
-		if err != nil {
-			panic(err)
-		}
-	}
-
 }

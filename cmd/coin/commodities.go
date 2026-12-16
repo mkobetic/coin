@@ -13,7 +13,10 @@ import (
 	"github.com/piquette/finance-go/quote"
 )
 
-var ()
+var (
+	fetchQuote = quote.Get
+	fetchForex = forex.Get
+)
 
 func init() {
 	(&cmdCommodities{}).newCommand("commodities", "com", "c")
@@ -84,10 +87,10 @@ func (cmd *cmdCommodities) execute(f io.Writer) {
 				var q *finance.Quote
 				var err error
 				if c.Symbol != "" {
-					q, err = quote.Get(c.Symbol)
+					q, err = fetchQuote(c.Symbol)
 				} else {
 					var fx *finance.ForexPair
-					fx, err = forex.Get(c.Id + coin.DefaultCommodityId + "=X")
+					fx, err = fetchForex(c.Id + coin.DefaultCommodityId + "=X")
 					if err == nil {
 						q = &fx.Quote
 					}

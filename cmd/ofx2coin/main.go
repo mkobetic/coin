@@ -41,15 +41,7 @@ func main() {
 	coin.LoadAll()
 
 	if *dumpOFXIDs {
-		coin.AccountsDo(func(a *coin.Account) {
-			if a.OFXAcctId != "" {
-				if a.OFXBankId != "" {
-					fmt.Printf("%s/%s %s\n", a.OFXBankId, a.OFXAcctId, a.FullName)
-				} else {
-					fmt.Printf("%s %s\n", a.OFXAcctId, a.FullName)
-				}
-			}
-		})
+		writeOFXIDs(os.Stdout)
 		return
 	}
 
@@ -86,41 +78,56 @@ func main() {
 	sort.Stable(transactions)
 
 	if !*keepDupes {
-		var filtered, day, oldDay coin.TransactionsByTime
-		var prevDay time.Time
-		for _, t := range transactions {
-			if !t.Posted.Equal(prevDay) {
-				oldDay = coin.Transactions.Day(t.Posted)
-				filtered = append(filtered, day...)
-				day = nil
-				prevDay = t.Posted
-			}
-			if t2 := oldDay.FindEqual(t); t2 != nil {
-				// cannot merge into the old transaction
-				// may lose additional info from the import (e.g. balance :/)
-				fmt.Fprintf(os.Stderr,
-					"DROPPING DUPLICATE TRANSACTION:\n%s\n%s\n",
-					t2.Location(),
-					t)
-				continue
-			}
-			if t2 := day.FindEqual(t); t2 != nil {
-				t2.MergeDuplicate(t)
-				fmt.Fprintf(os.Stderr,
-					"DROPPING DUPLICATE TRANSACTION:\n%s\n",
-					t)
-				continue
-			}
-			day = append(day, t)
-		}
-		filtered = append(filtered, day...) // append last day
-		transactions = filtered
+		transactions = dedupTransactions(coin.Transactions, transactions, os.Stderr)
 	}
 
 	for _, t := range transactions {
 		t.Write(os.Stdout, false, false)
 		fmt.Fprintln(os.Stdout)
 	}
+}
+
+func writeOFXIDs(w io.Writer) {
+	coin.AccountsDo(func(a *coin.Account) {
+		if a.OFXAcctId != "" {
+			if a.OFXBankId != "" {
+				fmt.Fprintf(w, "%s/%s %s\n", a.OFXBankId, a.OFXAcctId, a.FullName)
+			} else {
+				fmt.Fprintf(w, "%s %s\n", a.OFXAcctId, a.FullName)
+			}
+		}
+	})
+}
+
+func dedupTransactions(existing, imported coin.TransactionsByTime, log io.Writer) coin.TransactionsByTime {
+	var filtered, day, oldDay coin.TransactionsByTime
+	var prevDay time.Time
+	for _, t := range imported {
+		if !t.Posted.Equal(prevDay) {
+			oldDay = existing.Day(t.Posted)
+			filtered = append(filtered, day...)
+			day = nil
+			prevDay = t.Posted
+		}
+		if t2 := oldDay.FindEqual(t); t2 != nil {
+			// cannot merge into the old transaction
+			// may lose additional info from the import (e.g. balance :/)
+			fmt.Fprintf(log,
+				"DROPPING DUPLICATE TRANSACTION:\n%s\n%s\n",
+				t2.Location(),
+				t)
+			continue
+		}
+		if t2 := day.FindEqual(t); t2 != nil {
+			t2.MergeDuplicate(t)
+			fmt.Fprintf(log,
+				"DROPPING DUPLICATE TRANSACTION:\n%s\n",
+				t)
+			continue
+		}
+		day = append(day, t)
+	}
+	return append(filtered, day...)
 }
 
 func readTransactions(r io.Reader, rules *coin.RuleIndex) (transactions []*coin.Transaction, err error) {

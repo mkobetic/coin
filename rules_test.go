@@ -1,10 +1,12 @@
 package coin
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
 	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/check"
 )
 
 func init() {
@@ -78,4 +80,76 @@ func Test_Classification(t *testing.T) {
 			t.Errorf("mismatched\nexp: %s\ngot: %s\n", fix.to, account.FullName)
 		}
 	}
+}
+
+func Test_RulesWriteRoundTrip(t *testing.T) {
+	rules, err := ReadRules(strings.NewReader(sample))
+	assert.NoError(t, err)
+
+	var buf bytes.Buffer
+	assert.NoError(t, rules.Write(&buf))
+
+	reparsed, err := ReadRules(&buf)
+	assert.NoError(t, err)
+	assert.Equal(t, len(reparsed.Sets), len(rules.Sets))
+	assert.Equal(t, len(reparsed.Accounts), len(rules.Accounts))
+
+	// Matching behavior preserved after round-trip
+	rule := reparsed.AccountRulesFor("479347938749398").RuleFor("FARM BOY")
+	assert.NotNil(t, rule)
+	assert.Equal(t, rule.Account.FullName, "Expenses:Groceries")
+
+	// No match returns nil
+	assert.True(t, reparsed.AccountRulesFor("389249328477983").RuleFor("NO MATCH") == nil)
+}
+
+func Test_RulesEdgeCases(t *testing.T) {
+	// Empty reader returns nil, nil
+	ri, err := ReadRules(strings.NewReader(""))
+	assert.NoError(t, err)
+	assert.True(t, ri == nil)
+
+	// Drop rule (--) produces nil Account
+	ri, err = ReadRules(strings.NewReader("389249328477983 Assets:Bank:Savings\n  -- IGNORE ME\n"))
+	assert.NoError(t, err)
+	rule := ri.AccountRulesFor("389249328477983").RuleFor("IGNORE ME")
+	assert.NotNil(t, rule)
+	assert.True(t, rule.Account == nil)
+
+	// AccountRulesFor fallback to FindAccountOfxId
+	withCleanLedger(t)
+	Load(strings.NewReader(`
+commodity CAD
+  format 1.00 CAD
+account Assets:Bank:Checking
+  ofx_acctid 999888777
+`), "accounts.coin")
+	ResolveAccounts()
+	emptyIdx := &RuleIndex{Accounts: map[string]*AccountRules{}}
+	ar := emptyIdx.AccountRulesFor("999888777")
+	assert.NotNil(t, ar)
+	assert.Equal(t, ar.Account.FullName, "Assets:Bank:Checking")
+
+	// Unknown OFX account triggers check.If exit
+	exited := false
+	origOut, origExit := check.Output, check.Exit
+	var errBuf bytes.Buffer
+	check.Output = &errBuf
+	check.Exit = func(int) { exited = true; panic("exit") }
+	t.Cleanup(func() { check.Output, check.Exit = origOut, origExit })
+	func() {
+		defer func() { _ = recover() }()
+		emptyIdx.AccountRulesFor("unknown-acct")
+	}()
+	assert.True(t, exited)
+
+	// Invalid ruleset reference panics
+	func() {
+		defer func() {
+			if r := recover(); r == nil {
+				t.Errorf("expected panic for invalid ruleset ref")
+			}
+		}()
+		_, _ = ReadRules(strings.NewReader("12345 Assets:Bank:Checking\n  @missing\n"))
+	}()
 }
