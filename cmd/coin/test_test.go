@@ -14,7 +14,7 @@ func TestCmdTestUpdateAndMultiFileRun(t *testing.T) {
 	dir := withTempDB(t)
 
 	// Included file with an empty test block to populate
-	incFile := writeLedgerFile(t, dir, "part1.test", `commodity CAD
+	incFile := writeJournalFile(t, dir, "part1.test", `commodity CAD
   format 1.00 CAD
 account AAA
 account BBB
@@ -28,7 +28,7 @@ end test
 `)
 
 	// Main file including part1.test and adding two more empty test blocks
-	mainFile := writeLedgerFile(t, dir, "main.test", `include part1.test
+	mainFile := writeJournalFile(t, dir, "main.test", `include part1.test
 
 test stats
 end test

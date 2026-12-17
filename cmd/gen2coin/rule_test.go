@@ -89,7 +89,7 @@ func Test_BatchesByLabelAndSamplesSort(t *testing.T) {
 	assert.Equal(t, len(byM), 3)
 }
 
-func Test_GenerateAndWriteLedgerModes(t *testing.T) {
+func Test_GenerateAndWriteJournalModes(t *testing.T) {
 	origRnd := rnd
 	t.Cleanup(func() {
 		rnd = origRnd
@@ -105,25 +105,25 @@ func Test_GenerateAndWriteLedgerModes(t *testing.T) {
 
 	// 1. Stdout text mode
 	var textBuf bytes.Buffer
-	writeLedger("", txs, false, false, false, &textBuf)
+	writeJournal("", txs, false, false, false, &textBuf)
 	assert.True(t, strings.Contains(textBuf.String(), "Assets:Bank:Checking"))
 
 	// 2. Stdout JSON mode
 	var jsonBuf bytes.Buffer
-	writeLedger("", txs, false, false, true, &jsonBuf)
+	writeJournal("", txs, false, false, true, &jsonBuf)
 	var parsed []map[string]interface{}
 	assert.NoError(t, json.Unmarshal(jsonBuf.Bytes(), &parsed))
 	assert.Equal(t, len(parsed), len(txs))
 
 	// 3. Single-file directory mode + round-trip LoadAll verification
 	dirSingle := t.TempDir()
-	writeLedger(dirSingle, txs, false, false, false, nil)
+	writeJournal(dirSingle, txs, false, false, false, nil)
 	_, err := os.Stat(filepath.Join(dirSingle, "transactions.coin"))
 	assert.NoError(t, err)
 
 	// 4. Monthly split mode
 	dirMonthly := t.TempDir()
-	writeLedger(dirMonthly, txs, false, true, false, nil)
+	writeJournal(dirMonthly, txs, false, true, false, nil)
 	for _, fn := range []string{"2020-11.coin", "2020-12.coin", "2021-01.coin", "2021-02.coin"} {
 		_, err := os.Stat(filepath.Join(dirMonthly, fn))
 		assert.NoError(t, err, "missing %s", fn)
@@ -131,7 +131,7 @@ func Test_GenerateAndWriteLedgerModes(t *testing.T) {
 
 	// 5. Yearly split mode + reload with coin.LoadAll()
 	dirYearly := t.TempDir()
-	writeLedger(dirYearly, txs, true, false, false, nil)
+	writeJournal(dirYearly, txs, true, false, false, nil)
 	for _, fn := range []string{"commodities.coin", "accounts.coin", "2020.coin", "2021.coin"} {
 		_, err := os.Stat(filepath.Join(dirYearly, fn))
 		assert.NoError(t, err, "missing %s", fn)

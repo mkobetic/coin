@@ -53,11 +53,11 @@ func TestNoError(t *testing.T) {
 	assert.False(t, exited)
 
 	exited, code, out := captureFailure(t, func() {
-		NoError(errors.New("disk full"), "writing %s", "ledger.coin")
+		NoError(errors.New("disk full"), "writing %s", "journal.coin")
 	})
 	assert.True(t, exited)
 	assert.Equal(t, code, 1)
-	assert.Equal(t, out, "Error: disk full\nwriting ledger.coin\n")
+	assert.Equal(t, out, "Error: disk full\nwriting journal.coin\n")
 }
 
 func TestEqual(t *testing.T) {

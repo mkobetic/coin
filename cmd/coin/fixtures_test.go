@@ -136,7 +136,7 @@ func withTempDB(t *testing.T) string {
 	return dir
 }
 
-func writeLedgerFile(t *testing.T, dir, name, content string) string {
+func writeJournalFile(t *testing.T, dir, name, content string) string {
 	t.Helper()
 	fn := filepath.Join(dir, name)
 	assert.NoError(t, os.WriteFile(fn, []byte(content), 0o600))

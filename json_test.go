@@ -63,7 +63,7 @@ func Test_MarshalJSONEdgeCases(t *testing.T) {
 }
 
 func Test_CurrentJournalNormalizesNilGlobals(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	Commodities = nil
 	Prices = nil
 	AccountsByName = nil

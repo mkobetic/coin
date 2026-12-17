@@ -14,7 +14,7 @@ type Posting struct {
 	Account         *Account
 	Quantity        *Amount // posting amount
 	Balance         *Amount // account balance as of this posting
-	BalanceAsserted bool    // was balance explicitly asserted in the ledger
+	BalanceAsserted bool    // was balance explicitly asserted in the journal
 
 	accountName string
 }

@@ -10,10 +10,10 @@ import (
 	"github.com/mkobetic/coin/assert"
 )
 
-func setupFormatLedger(t *testing.T) (dir, txFile string) {
+func setupFormatJournal(t *testing.T) (dir, txFile string) {
 	t.Helper()
 	dir = withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, `
+	writeJournalFile(t, dir, coin.CommoditiesFilename, `
 commodity CAD
   format 1.00 CAD
   default
@@ -21,7 +21,7 @@ commodity CAD
 commodity NBC814
   format 1.0000 NBC814
 `)
-	writeLedgerFile(t, dir, coin.AccountsFilename, `
+	writeJournalFile(t, dir, coin.AccountsFilename, `
 account Assets:Bank
   commodity CAD
 
@@ -31,7 +31,7 @@ account Assets:Fund
 account Expenses:Food
   commodity CAD
 `)
-	txFile = writeLedgerFile(t, dir, "2020.coin", `
+	txFile = writeJournalFile(t, dir, "2020.coin", `
 2020/02/01   Second   Store   ;   extra   spaces  
   Expenses:Food 1500.00 CAD
   Assets:Bank
@@ -44,7 +44,7 @@ account Expenses:Food
 }
 
 func TestCmdFormatStdoutWithFlags(t *testing.T) {
-	_, txFile := setupFormatLedger(t)
+	_, txFile := setupFormatJournal(t)
 
 	cmd := (&cmdFormat{}).newCommand("fmt").(*cmdFormat)
 	assert.NoError(t, cmd.Parse([]string{"-t", "-ledger", "-ts", txFile}))
@@ -64,7 +64,7 @@ func TestCmdFormatStdoutWithFlags(t *testing.T) {
 }
 
 func TestCmdFormatInPlace(t *testing.T) {
-	_, txFile := setupFormatLedger(t)
+	_, txFile := setupFormatJournal(t)
 
 	cmd := (&cmdFormat{}).newCommand("fmt").(*cmdFormat)
 	assert.NoError(t, cmd.Parse([]string{"-i", "-t", txFile}))
@@ -83,8 +83,8 @@ func TestCmdFormatInPlace(t *testing.T) {
 }
 
 func TestCmdFormatCommoditiesAccountsPricesInit(t *testing.T) {
-	dir, _ := setupFormatLedger(t)
-	writeLedgerFile(t, dir, coin.PricesFilename, "P 2020/01/05 NBC814 20.00 CAD\n")
+	dir, _ := setupFormatJournal(t)
+	writeJournalFile(t, dir, coin.PricesFilename, "P 2020/01/05 NBC814 20.00 CAD\n")
 
 	for _, tc := range []struct {
 		flag string

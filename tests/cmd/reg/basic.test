@@ -71,6 +71,13 @@ Assets:Bank CAD
 2010/02/28 | Housing Corp | Expense:Rent | -500.00 | 1000.00 CAD 
 end test
 
+; inverted payee regex with -r excludes matching payees across all subaccounts
+test reg -r -p !Fresh -e 2010/03/01 Expenses
+Expenses CAD
+2010/01/30 | Housing Corp | :Rent | Assets:Bank | 500.00 |  500.00 CAD 
+2010/02/28 | Housing Corp | :Rent | Assets:Bank | 500.00 | 1000.00 CAD 
+end test
+
 ; -l shortens account labels to max width
 test r -l 6 -e 2010/02/01 Food
 Expenses:Food CAD
