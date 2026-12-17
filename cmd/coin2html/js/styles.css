@@ -1,3 +1,75 @@
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #111111;
+  --link: #0056b3;
+  --link-visited: #551a8b;
+  --hover-bg: gray;
+  --table-header-bg: darkcyan;
+  --table-header-fg: #ffffff;
+  --table-row-even-bg: lightgray;
+  --table-row-hover-bg: gray;
+  --details-bg: #ffffff;
+  --details-border: #333333;
+  --control-bg: #ffffff;
+  --control-fg: #111111;
+  --control-border: #888888;
+  --control-hover-bg: #eaeaea;
+  --treemap-text: #111111;
+  --treemap-stroke: none;
+  --chart-bar-text: #ffffff;
+  --chart-hover-fill: gray;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #272b33;
+  --fg: #d8dde6;
+  --link: #79b8ff;
+  --link-visited: #be9ef5;
+  --hover-bg: #3c4350;
+  --table-header-bg: #1b656d;
+  --table-header-fg: #edf1f5;
+  --table-row-even-bg: #30353f;
+  --table-row-hover-bg: #3e4552;
+  --details-bg: #2e333d;
+  --details-border: #636d7d;
+  --control-bg: #323844;
+  --control-fg: #d8dde6;
+  --control-border: #566070;
+  --control-hover-bg: #3f4756;
+  --treemap-text: #edf1f5;
+  --treemap-stroke: #272b33;
+  --chart-bar-text: #ffffff;
+  --chart-hover-fill: #788291;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+a {
+  color: var(--link);
+}
+
+a:visited {
+  color: var(--link-visited);
+}
+
+div#details > a {
+  cursor: pointer;
+}
+
+#main h1 a {
+  color: inherit;
+  cursor: pointer;
+}
+
+#main h1 a:hover {
+  text-decoration: underline;
+}
+
 #container {
   display: flex;
   flex-direction: row;
@@ -5,8 +77,27 @@
 
 select,
 input,
-label {
+label,
+button {
   margin: 3px;
+}
+
+select,
+input:not([type="checkbox"]),
+button {
+  background-color: var(--control-bg);
+  color: var(--control-fg);
+  border: 1px solid var(--control-border);
+  border-radius: 3px;
+}
+
+button {
+  cursor: pointer;
+  padding: 2px 8px;
+}
+
+button:hover {
+  background-color: var(--control-hover-bg);
 }
 
 /* SIDEBAR */
@@ -24,7 +115,7 @@ label {
   overflow-y: auto;
 }
 #sidebar ul#accounts li:hover {
-  background-color: gray;
+  background-color: var(--hover-bg);
 }
 
 /* MAIN SECTION */
@@ -39,7 +130,15 @@ label {
 #main #header {
   display: flex;
   flex-basis: 100%;
-  justify-content: space-between; /* to make the Help link align right */
+  justify-content: space-between; /* align header actions to the right */
+  align-items: center;
+}
+
+#main #header #header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  flex-shrink: 0;
 }
 
 #main #header #help {
@@ -51,8 +150,10 @@ div#details {
   position: fixed;
   left: 20%;
   top: 20%;
-  background-color: white;
-  border-style: solid;
+  max-height: 70vh;
+  overflow-y: auto;
+  background-color: var(--details-bg);
+  border: 2px solid var(--details-border);
   padding: 10px;
 }
 
@@ -61,16 +162,16 @@ table#register {
   width: 100%;
 }
 table#register thead {
-  background-color: darkcyan;
-  color: white;
+  background-color: var(--table-header-bg);
+  color: var(--table-header-fg);
 }
-/* make table row background alternate white/gray*/
+/* make table row background alternate */
 table#register tr.even {
-  background-color: lightgray;
+  background-color: var(--table-row-even-bg);
 }
-/* darker gray background on hover */
+/* highlight row on hover */
 table#register tbody tr:hover {
-  background-color: gray;
+  background-color: var(--table-row-hover-bg);
 }
 /* amounts are right-aligned */
 td.amount {
@@ -78,19 +179,27 @@ td.amount {
 }
 
 /* CHART */
+.treemap rect {
+  stroke: var(--treemap-stroke);
+}
+
+.treemap text {
+  fill: var(--treemap-text);
+}
+
 .layer text {
-  fill: white;
+  fill: var(--chart-bar-text);
   text-anchor: end;
   font-family: sans-serif;
   font-size: 11px;
 }
 
 .legend text {
-  fill: white;
+  fill: var(--chart-bar-text);
   font-family: sans-serif;
   font-size: 11px;
 }
 
 .layer rect:hover {
-  fill: gray;
+  fill: var(--chart-hover-fill);
 }
