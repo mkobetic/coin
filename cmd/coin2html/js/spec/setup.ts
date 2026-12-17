@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadJournal, MaxDate, MinDate, resetJournal } from "../src/account";
+import { loadJournal, resetJournal } from "../src/account";
 import { Commodities, Commodity } from "../src/commodity";
-import { resetState, State } from "../src/views";
 
 export const FIXTURES_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -22,9 +21,6 @@ export function setupCommodities() {
 
 export function loadFixture(name: string) {
   resetJournal();
-  resetState();
   const jsonPath = path.join(FIXTURES_DIR, `${name}.json`);
   loadJournal(fs.readFileSync(jsonPath, "utf8"));
-  State.StartDate = MinDate;
-  State.EndDate = MaxDate;
 }

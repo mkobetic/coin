@@ -16,7 +16,17 @@ import {
   parseDate,
   trimToDateRange,
 } from "./utils";
-import { State } from "./views";
+
+/**
+ * Explicit filter parameters for account tree queries so domain methods remain
+ * pure and independent of UI state. When `asOf` is omitted, closed dates are
+ * ignored and all non-excluded descendants are returned.
+ */
+export type AccountFilterOptions = {
+  asOf?: Date;
+  includeClosed?: boolean;
+  exclude?: Account[];
+};
 
 /**
  *  Account, Posting and Transaction
@@ -37,18 +47,19 @@ export class Account {
       parent.children.push(this);
     }
   }
-  allChildren(exclude: Account[] = []): Account[] {
+  allChildren(options: AccountFilterOptions = {}): Account[] {
+    const { asOf, includeClosed = false, exclude = [] } = options;
     return this.children.reduce(
       (total: Account[], acc: Account) =>
-        (State.ShowClosedAccounts || !acc.isClosed(State.EndDate)) &&
+        (includeClosed || !asOf || !acc.isClosed(asOf)) &&
         !exclude.includes(acc)
-          ? total.concat([acc, ...acc.allChildren(exclude)])
+          ? total.concat([acc, ...acc.allChildren(options)])
           : total,
       [],
     );
   }
-  withAllChildren(exclude: Account[] = []): Account[] {
-    return [this, ...this.allChildren(exclude)];
+  withAllChildren(options: AccountFilterOptions = {}): Account[] {
+    return [this, ...this.allChildren(options)];
   }
   balanceAt(date: Date): Amount {
     const p = this.postings.findLast(
@@ -66,9 +77,13 @@ export class Account {
   withAllChildPostings(
     from: Date,
     to: Date,
-    exclude: Account[] = [],
+    options: { exclude?: Account[]; includeClosed?: boolean } = {},
   ): Posting[] {
-    return this.withAllChildren(exclude)
+    return this.withAllChildren({
+      asOf: to,
+      includeClosed: options.includeClosed,
+      exclude: options.exclude,
+    })
       .flatMap((acc) => trimToDateRange(acc.postings, from, to))
       .sort(
         (a, b) =>
@@ -79,9 +94,13 @@ export class Account {
     from: Date,
     to: Date,
     groupKey: TimeInterval,
-    exclude: Account[] = [],
+    options: { exclude?: Account[]; includeClosed?: boolean } = {},
   ): AccountPostingGroups[] {
-    let accounts = this.allChildren(exclude);
+    let accounts = this.allChildren({
+      asOf: to,
+      includeClosed: options.includeClosed,
+      exclude: options.exclude,
+    });
     accounts.unshift(this);
     // drop accounts with no postings
     accounts = accounts.filter((a) => a.postings.length > 0);
@@ -92,20 +111,23 @@ export class Account {
         groupKey,
         (p) => p.transaction.posted,
         acc.commodity,
+        from,
+        to,
       ),
     }));
   }
   withAllChildBalances(
     date: Date,
-    exclude: Account[] = [],
+    options: { exclude?: Account[]; includeClosed?: boolean } = {},
   ): AccountBalanceAndTotal[] {
+    const { exclude = [], includeClosed = false } = options;
     let balances: AccountBalanceAndTotal[] = [];
     const balance = this.balanceAt(date);
     const total = Amount.clone(balance);
     for (const child of this.children) {
-      if (!State.ShowClosedAccounts && child.isClosed(date)) continue;
+      if (!includeClosed && child.isClosed(date)) continue;
       if (exclude.includes(child)) continue;
-      const childBalances = child.withAllChildBalances(date, exclude);
+      const childBalances = child.withAllChildBalances(date, options);
       balances = balances.concat(childBalances);
       total.addIn(childBalances[0].total, date);
     }
@@ -142,7 +164,6 @@ export interface Tags {
 }
 
 export class Posting {
-  index?: number; // used to cache index in the register view for sorting
   constructor(
     readonly transaction: Transaction,
     readonly account: Account,

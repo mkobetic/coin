@@ -1,13 +1,19 @@
 <div id="container">
-  <nav id="sidebar">
-    <select id="root"></select>
+  <nav id="sidebar" aria-label="Accounts">
+    <select id="root" aria-label="Root account"></select>
+    <input
+      type="search"
+      id="accountFilter"
+      placeholder="Filter accounts…"
+      aria-label="Filter accounts"
+    />
     <ul id="accounts"></ul>
   </nav>
 
   <section id="main">
     <section id="header">
       <section id="controls">
-        <select id="view"></select>
+        <select id="viewSelect" aria-label="View"></select>
         <span id="dateControls">
           <select id="dateRange" aria-label="Date range preset"></select>
           <button
@@ -57,7 +63,10 @@
         <span id="commodity"></span>
       </output>
     </h1>
-    <section id="view"></section>
+    <section id="viewContent">
+      <div id="viewControls" role="toolbar" aria-label="View options"></div>
+      <div id="viewBody"></div>
+    </section>
   </section>
 </div>
-<div hidden id="details" class="details"></div>
+<dialog id="details" class="details"></dialog>
