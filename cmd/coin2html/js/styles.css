@@ -156,6 +156,32 @@ button:hover:not(:disabled) {
   margin: 0.3em;
 }
 
+#viewControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-bottom: 6px;
+}
+
+.chips-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.chips-label {
+  margin: 3px;
+}
+
+button.chip {
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
 /* Details dialog */
 dialog#details {
   max-width: 90vw;
@@ -196,6 +222,11 @@ table.data-table tr.even {
 /* highlight row on hover */
 table.data-table tbody tr:hover {
   background-color: var(--table-row-hover-bg);
+}
+table.data-table tbody tr.clickable,
+table.data-table thead th.clickable,
+table.data-table tbody td.clickable {
+  cursor: pointer;
 }
 /* amounts are right-aligned */
 td.amount {

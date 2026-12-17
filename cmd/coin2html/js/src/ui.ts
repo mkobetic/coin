@@ -7,6 +7,7 @@ import {
   MinDate,
   Roots,
 } from "./account";
+import { syncViewControls } from "./controls";
 import {
   buildDateRangePresets,
   CUSTOM_PRESET_ID,
@@ -25,11 +26,10 @@ import {
   shortenAccountName,
 } from "./utils";
 import {
-  MainView,
   RegistryViewPolicy,
-  renderActiveView,
+  resolveActiveView,
   viewsForRoot,
-} from "./views";
+} from "./viewRegistry";
 
 export const RootAccountSelect = "#sidebar select#root";
 export const AccountList = "#sidebar ul#accounts";
@@ -42,6 +42,9 @@ export const EndDateInput = "#main #controls input#end";
 export const ShowClosedAccounts = "#main #controls input#closedAccounts";
 export const AccountName = "#main output#account span#name";
 export const AccountCommodity = "#main output#account span#commodity";
+export const MainView = "#main section#viewContent";
+export const ViewControls = "#main #viewControls";
+export const ViewBody = "#main #viewBody";
 
 export async function getImportedData(id: string): Promise<string> {
   const el = document.getElementById(id);
@@ -52,6 +55,7 @@ export async function getImportedData(id: string): Promise<string> {
 function showStartupError(err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
   const target =
+    document.querySelector(ViewBody) ??
     document.querySelector(MainView) ??
     document.body ??
     document.documentElement;
@@ -67,10 +71,12 @@ export async function initializeUI() {
   const store = createStore(RegistryViewPolicy);
   const actions = store.actions;
 
-  initTheme(() => {
-    if (store.state.SelectedAccount) {
-      renderActiveView(store.state, actions);
-    }
+  initTheme((theme) => {
+    if (!store.state.SelectedAccount) return;
+    const bodyEl = document.querySelector<HTMLElement>(ViewBody);
+    if (!bodyEl) return;
+    const active = resolveActiveView(store.state);
+    active.onThemeChange?.(bodyEl, theme);
   });
 
   // Load journal before initializing the UI state.
@@ -179,8 +185,18 @@ export async function initializeUI() {
   ) => {
     if (regions.has("sidebar")) renderSidebar(state);
     if (regions.has("header")) renderHeader(state);
-    if (regions.has("viewControls") || regions.has("viewBody")) {
-      renderActiveView(state, actions);
+    const active = resolveActiveView(state);
+    if (regions.has("viewControls")) {
+      const controlsEl = document.querySelector<HTMLElement>(ViewControls);
+      if (controlsEl) {
+        syncViewControls(controlsEl, active.controls(state, actions));
+      }
+    }
+    if (regions.has("viewBody")) {
+      const bodyEl = document.querySelector<HTMLElement>(ViewBody);
+      if (bodyEl) {
+        active.render(bodyEl, state, actions);
+      }
     }
     if (regions.has("details")) {
       syncDetailsDialog(state, () => store.closeDetails());

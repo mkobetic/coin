@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { parsePositiveInt } from "../src/controls";
 import {
   DefaultViews,
-  parsePositiveInt,
   RegistryViewPolicy,
   Views,
   viewRequiresAggregation,
   viewsForRoot,
-} from "../src/views";
+} from "../src/viewRegistry";
 
-describe("views registry and helpers", () => {
+describe("viewRegistry and control helpers", () => {
   it("Views registry exposes expected views per root category", () => {
     for (const root of [
       "Assets",

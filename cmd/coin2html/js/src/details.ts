@@ -1,8 +1,7 @@
 import { select } from "d3-selection";
 import type { AppState } from "./state";
 import { topN } from "./utils";
-import { emptyElement } from "./views";
-import { renderPostings, renderPostingsWithSubAccounts } from "./viewsRegister";
+import { preparePostingTableModel, renderPostingTable } from "./viewsRegister";
 
 export const DetailsSelector = "dialog#details";
 
@@ -16,11 +15,11 @@ export function syncDetailsDialog(
 
   if (!state.Details) {
     if (dialog.open) dialog.close();
-    emptyElement(DetailsSelector);
+    dialog.replaceChildren();
     return;
   }
 
-  emptyElement(DetailsSelector);
+  dialog.replaceChildren();
   details
     .insert("button")
     .attr("type", "button")
@@ -45,15 +44,11 @@ export function syncDetailsDialog(
 
   const account = state.SelectedAccount;
   const data = topN(state.Details.group.postings, 20, account.commodity);
-  const options = {
-    negated: false,
+  const model = preparePostingTableModel(account, data, {
+    showSubAccounts: state.Details.withSubaccounts,
     showLocation: true,
-  };
-  if (state.Details.withSubaccounts) {
-    renderPostingsWithSubAccounts(account, data, DetailsSelector, options);
-  } else {
-    renderPostings(account, data, DetailsSelector, options);
-  }
+  });
+  renderPostingTable(dialog, model);
 
   if (!dialog.open) {
     dialog.showModal();

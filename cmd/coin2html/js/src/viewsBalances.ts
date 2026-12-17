@@ -1,45 +1,75 @@
+import type { Account } from "./account";
+import type { Amount } from "./commodity";
+import { createDataTable } from "./controls";
 import type { AppState, ViewActions } from "./state";
-import {
-  addBalanceDepthInput,
-  addTableWithHeader,
-  emptyElement,
-  MainView,
-} from "./views";
+import { balanceDepthControl, type ViewDefinition } from "./viewTypes";
 
-export function viewBalances(
-  state: Readonly<AppState>,
-  actions: ViewActions,
-  options?: {
-    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-  },
-) {
-  const containerSelector = MainView;
+export type BalancesRow = {
+  account: Account;
+  relativeName: string;
+  balance: Amount;
+  total: Amount;
+};
+
+export type BalancesModel = {
+  account: Account;
+  rows: BalancesRow[];
+};
+
+export function prepareBalancesModel(state: Readonly<AppState>): BalancesModel {
   const account = state.SelectedAccount;
-  const opts = { negated: false, aggregatedTotal: false };
-  Object.assign(opts, options);
-  // clear out the container
-  emptyElement(containerSelector);
-  addBalanceDepthInput(containerSelector, state, actions);
-  const labels = ["Balance", "Total", "Account"];
-  const table = addTableWithHeader(containerSelector, labels);
-  let balances = account.withAllChildBalances(state.EndDate, {
-    includeClosed: state.ShowClosedAccounts,
-  });
-  balances = balances.filter(
-    (b) => b.account.depthFrom(account) <= state.View.BalanceDepth,
-  );
+  const balances = account
+    .withAllChildBalances(state.EndDate, {
+      includeClosed: state.ShowClosedAccounts,
+    })
+    .filter((b) => b.account.depthFrom(account) <= state.View.BalanceDepth);
 
-  const rows = table.append("tbody").selectAll("tr").data(balances).enter();
-  rows
-    .append("tr")
+  return {
+    account,
+    rows: balances.map((b) => ({
+      account: b.account,
+      relativeName: account.relativeName(b.account),
+      balance: b.balance,
+      total: b.total,
+    })),
+  };
+}
+
+export function renderBalances(
+  container: HTMLElement,
+  model: BalancesModel,
+  actions: ViewActions,
+): void {
+  container.replaceChildren();
+  const table = createDataTable(container, ["Balance", "Total", "Account"]);
+
+  table
+    .append("tbody")
+    .selectAll("tr")
+    .data(model.rows)
+    .join("tr")
     .classed("even", (_, i) => i % 2 == 0)
+    .classed("clickable", (r) => r.account !== model.account)
+    .on("click", (_, r) => {
+      if (r.account !== model.account) {
+        actions.selectAccount(r.account);
+      }
+    })
     .selectAll("td")
-    .data((b) => [
-      [b.balance, "amount"],
-      [b.total, "amount"],
-      [account.relativeName(b.account), "account"],
+    .data((r) => [
+      [r.balance.toString(), true] as const,
+      [r.total.toString(), true] as const,
+      [r.relativeName, false] as const,
     ])
     .join("td")
-    .classed("amount", ([, c]) => c == "amount")
-    .text(([v]) => v.toString());
+    .classed("amount", ([, isAmount]) => isAmount)
+    .text(([text]) => text);
 }
+
+export const BalancesView: ViewDefinition<BalancesModel> = {
+  id: "Balances",
+  label: "Balances",
+  controls: (state, actions) => [balanceDepthControl(state, actions)],
+  prepare: (state) => prepareBalancesModel(state),
+  render: renderBalances,
+};

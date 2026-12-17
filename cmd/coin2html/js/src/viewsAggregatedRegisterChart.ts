@@ -1,59 +1,73 @@
 import { axisLeft, axisTop } from "d3-axis";
 import { scaleLinear, scaleOrdinal, scaleTime } from "d3-scale";
-import { schemeCategory10 } from "d3-scale-chromatic";
+import { schemeCategory10, schemeTableau10 } from "d3-scale-chromatic";
 import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account } from "./account";
 import type { AppState, ViewActions } from "./state";
+import { getCurrentTheme, type Theme } from "./theme";
 import {
   Aggregation,
-  AggregationStyle,
+  balanceOrSum,
   groupByWithSubAccounts,
   type PostingGroup,
   shortenAccountName,
 } from "./utils";
 import {
-  addAggregateInput,
-  addAggregationStyleInput,
-  addExcludedSubAccountsSpan,
-  addSubAccountMaxInput,
-  emptyElement,
-  MainView,
-} from "./views";
+  aggregateControl,
+  aggregationStyleControl,
+  excludedSubAccountsControl,
+  subAccountMaxControl,
+  type ViewCategoryOptions,
+  type ViewDefinition,
+} from "./viewTypes";
 
-type StackedBarSegment = {
+export type StackedBarSegment = {
   group: PostingGroup;
   account?: Account;
   offset: number;
   width: number;
+  amountText: string;
+  title: string;
 };
 
-type StackedBarSeries = {
+export type StackedBarSeries = {
   account?: Account;
+  label: string;
   segments: StackedBarSegment[];
 };
 
-export function viewAggregatedRegisterChart(
-  state: Readonly<AppState>,
-  actions: ViewActions,
-  options?: {
-    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-    exclude?: Account[];
-  },
-) {
-  const containerSelector = MainView;
-  const account = state.SelectedAccount;
-  const opts = { negated: false, exclude: state.View.ExcludeSubAccounts }; // defaults
-  Object.assign(opts, options);
-  // clear out the container
-  emptyElement(containerSelector);
-  addAggregateInput(containerSelector, state, actions, {
-    includeNone: false,
-  });
-  addAggregationStyleInput(containerSelector, state, actions);
-  addSubAccountMaxInput(containerSelector, state, actions);
-  addExcludedSubAccountsSpan(containerSelector, account, state, actions);
+export type AggregatedChartModel = {
+  account: Account;
+  groupKey: TimeInterval;
+  startDate: Date;
+  endDate: Date;
+  dates: Date[];
+  series: StackedBarSeries[];
+  maxValue: number;
+};
 
+export function chartPalette(theme: Theme): readonly string[] {
+  return theme === "dark" ? schemeTableau10 : schemeCategory10;
+}
+
+export function contrastTextColor(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#ffffff";
+  const n = Number.parseInt(m[1], 16);
+  const r = (n >> 16) & 0xff;
+  const g = (n >> 8) & 0xff;
+  const b = n & 0xff;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? "#1f242b" : "#ffffff";
+}
+
+export function prepareAggregatedChartModel(
+  state: Readonly<AppState>,
+  options: ViewCategoryOptions = {},
+): AggregatedChartModel {
+  const account = state.SelectedAccount;
+  const negated = Boolean(options.negated);
   const groupKey = Aggregation[state.View.Aggregate] as TimeInterval;
   const dates = groupKey.range(state.StartDate, state.EndDate);
   const maxAccounts = state.View.AggregatedSubAccountMax;
@@ -63,60 +77,87 @@ export function viewAggregatedRegisterChart(
     maxAccounts,
     state.StartDate,
     state.EndDate,
-    { ...opts, includeClosed: state.ShowClosedAccounts },
+    {
+      negated,
+      exclude: state.View.ExcludeSubAccounts,
+      includeClosed: state.ShowClosedAccounts,
+    },
   );
-  const maxLabelLength = Math.round(180 / state.View.AggregatedSubAccountMax);
+
+  const maxLabelLength = Math.round(180 / maxAccounts);
   const labelFromAccount = (a: Account | undefined) =>
     a ? shortenAccountName(account.relativeName(a), maxLabelLength) : "Other";
-  const labels = accountGroups.map((gs) => labelFromAccount(gs.account));
-  // compute offsets for each group left to right
-  // and max width for the x domain
-  let max = 0;
-  const amountFromGroup = (group: PostingGroup) =>
-    state.View.AggregationStyle == AggregationStyle.Flows
-      ? group.sum
-      : group.balance;
-  const widthFromGroup = (group: PostingGroup) => {
-    let width = Math.trunc(
-      account.commodity.convert(amountFromGroup(group), group.date).toNumber(),
-    );
-    if (opts.negated) width = -width;
-    return Math.max(width, 0);
-  };
+  const style = state.View.AggregationStyle;
+
   const series: StackedBarSeries[] = accountGroups.map((gs) => ({
     account: gs.account,
+    label: labelFromAccount(gs.account),
     segments: [],
   }));
+
+  let maxValue = 0;
   dates.forEach((_, i) => {
     let offset = 0;
     accountGroups.forEach((gs, seriesIdx) => {
       const group = gs.groups[i];
-      const width = widthFromGroup(group);
+      const amount = balanceOrSum(group, style);
+      let width = Math.trunc(
+        account.commodity.convert(amount, group.date).toNumber(),
+      );
+      if (negated) width = -width;
+      width = Math.max(width, 0);
+      const amountText = amount.toString();
       series[seriesIdx].segments.push({
         group,
         account: gs.account,
         offset,
         width,
+        amountText,
+        title: `${gs.account?.fullName ?? "Other"} ${amountText}`,
       });
       offset += width;
     });
-    max = Math.max(max, offset);
+    maxValue = Math.max(maxValue, offset);
   });
 
+  return {
+    account,
+    groupKey,
+    startDate: state.StartDate,
+    endDate: state.EndDate,
+    dates,
+    series,
+    maxValue,
+  };
+}
+
+export function renderAggregatedChart(
+  container: HTMLElement,
+  model: AggregatedChartModel,
+  actions: ViewActions,
+): void {
+  container.replaceChildren();
   const rowHeight = 15;
   const margin = { top: 3 * rowHeight, right: 50, bottom: 50, left: 100 };
-  const plotHeight = Math.max(dates.length, 1) * rowHeight;
+  const plotHeight = Math.max(model.dates.length, 1) * rowHeight;
   const svgHeight = plotHeight + margin.top + margin.bottom;
   const textOffset = (rowHeight * 3) / 4;
 
-  const svg = select(containerSelector)
+  const svg = select(container)
     .append("svg")
     .attr("id", "chart")
+    .attr("class", "stacked-bars")
+    .attr("data-series-count", String(model.series.length))
     .attr("width", "100%")
     .attr("height", svgHeight);
 
   const width =
-    Math.max(Math.floor(svg.property("width")?.baseVal.value), 800) -
+    Math.max(
+      Math.floor(
+        svg.property("width")?.baseVal.value || container.clientWidth || 800,
+      ),
+      800,
+    ) -
     margin.left -
     margin.right;
 
@@ -124,21 +165,22 @@ export function viewAggregatedRegisterChart(
     .append("g")
     .attr("transform", `translate(${margin.left},${margin.top})`);
 
-  const x = scaleLinear([0, max], [0, width]).nice();
-  const y = scaleTime([state.StartDate, state.EndDate], [0, plotHeight]);
+  const x = scaleLinear([0, model.maxValue], [0, width]).nice();
+  const y = scaleTime([model.startDate, model.endDate], [0, plotHeight]);
   const z = scaleOrdinal(
-    accountGroups.map((_, i) => i),
-    schemeCategory10,
+    model.series.map((_, i) => i),
+    chartPalette(getCurrentTheme()),
   );
   const xAxis = axisTop(x);
-  const yAxis = axisLeft(y).ticks(groupKey, "%Y/%m/%d");
+  const yAxis = axisLeft(y).ticks(model.groupKey, "%Y/%m/%d");
 
   // bar layers
   const layer = chart
     .selectAll(".layer")
-    .data(series)
+    .data(model.series)
     .join("g")
     .attr("class", "layer")
+    .attr("data-series-index", (_, i) => String(i))
     .style("fill", (_, i) => z(i));
 
   // bars
@@ -152,35 +194,37 @@ export function viewAggregatedRegisterChart(
     .attr("height", rowHeight - 1)
     .on("click", (_, d) => actions.openDetails(d.group, !d.account))
     .append("title")
-    .text(
-      (d) => `${d.account?.fullName ?? "Other"} ${amountFromGroup(d.group)}`,
-    );
+    .text((d) => d.title);
 
   // bar text
   layer
     .selectAll("text")
-    .data((d) => d.segments)
+    .data((d, seriesIdx) =>
+      d.segments.map((seg) => ({ seg, color: z(seriesIdx) })),
+    )
     .join("text")
-    .text((d) => {
-      const v = d.width;
+    .style("fill", ({ color }) => contrastTextColor(color))
+    .text(({ seg }) => {
+      const v = seg.width;
       const w = (Math.log10(v) + 1) * 8;
       return v > 0 && x(v) > w ? v : "";
     })
-    .attr("x", (d) => x(d.offset + d.width) - 4)
-    .attr("y", (d) => y(d.group.date) + textOffset);
+    .attr("x", ({ seg }) => x(seg.offset + seg.width) - 4)
+    .attr("y", ({ seg }) => y(seg.group.date) + textOffset);
 
-  // axis
+  // axes
   chart.append("g").attr("class", "axis axis--x").call(xAxis);
   chart.append("g").attr("class", "axis axis--y").call(yAxis);
 
   const legend = svg
     .selectAll(".legend")
-    .data(accountGroups.map((gs) => gs.account))
+    .data(model.series)
     .join("g")
     .attr("class", "legend")
+    .attr("data-series-index", (_, i) => String(i))
     .attr("transform", `translate(${margin.left},0)`);
 
-  const w = labels.length > 0 ? x.range()[1] / labels.length : 0;
+  const w = model.series.length > 0 ? x.range()[1] / model.series.length : 0;
 
   legend
     .append("rect")
@@ -192,11 +236,59 @@ export function viewAggregatedRegisterChart(
 
   legend
     .append("text")
-    .text((a) => labelFromAccount(a))
+    .style("fill", (_, i) => contrastTextColor(z(i)))
+    .text((s) => s.label)
     .attr("x", (_, i) => w * i + 10)
     .attr("y", textOffset)
-    .on("click", (_, d) => {
-      if (!d) return;
-      actions.excludeSubAccount(d);
+    .on("click", (_, s) => {
+      if (s.account) actions.excludeSubAccount(s.account);
     });
 }
+
+export function updateAggregatedChartTheme(
+  container: HTMLElement,
+  theme: Theme,
+): void {
+  const svg = select(container).select<SVGSVGElement>("svg.stacked-bars");
+  const svgNode = svg.node();
+  if (!svgNode) return;
+  const count = Number(svgNode.dataset.seriesCount ?? 0);
+  const z = scaleOrdinal(
+    Array.from({ length: count }, (_, i) => i),
+    chartPalette(theme),
+  );
+  svg
+    .selectAll<SVGGElement, unknown>(".layer[data-series-index]")
+    .each(function () {
+      const idx = Number(this.dataset.seriesIndex ?? 0);
+      const fill = z(idx);
+      const textFill = contrastTextColor(fill);
+      select(this).style("fill", fill);
+      select(this).selectAll("text").style("fill", textFill);
+    });
+  svg
+    .selectAll<SVGGElement, unknown>(".legend[data-series-index]")
+    .each(function () {
+      const idx = Number(this.dataset.seriesIndex ?? 0);
+      const fill = z(idx);
+      const textFill = contrastTextColor(fill);
+      select(this).selectAll("rect").style("fill", fill);
+      select(this).selectAll("text").style("fill", textFill);
+    });
+}
+
+export const AggregatedRegisterChartView: ViewDefinition<AggregatedChartModel> =
+  {
+    id: "Aggregated Register - Chart",
+    label: "Aggregated Register - Chart",
+    requireAggregation: true,
+    controls: (state, actions) => [
+      aggregateControl(state, actions, false),
+      aggregationStyleControl(state, actions),
+      subAccountMaxControl(state, actions),
+      excludedSubAccountsControl(state.SelectedAccount, state, actions),
+    ],
+    prepare: prepareAggregatedChartModel,
+    render: renderAggregatedChart,
+    onThemeChange: updateAggregatedChartTheme,
+  };

@@ -2,6 +2,7 @@ import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account, Posting } from "./account";
 import { Amount } from "./commodity";
+import { type ControlSpec, createDataTable } from "./controls";
 import type { AppState, ViewActions } from "./state";
 import {
   Aggregation,
@@ -14,89 +15,171 @@ import {
   trimToDateRange,
 } from "./utils";
 import {
-  addAggregateInput,
-  addAggregationStyleInput,
-  addExcludedSubAccountsSpan,
-  addIncludeNotesInput,
-  addIncludeSubAccountsInput,
-  addShowLocationInput,
-  addSubAccountMaxInput,
-  addTableWithHeader,
-  emptyElement,
-  MainView,
-} from "./views";
+  aggregateControl,
+  aggregationStyleControl,
+  excludedSubAccountsControl,
+  subAccountMaxControl,
+  type ViewCategoryOptions,
+  type ViewDefinition,
+} from "./viewTypes";
 
-export function viewRegister(
-  state: Readonly<AppState>,
-  actions: ViewActions,
-  options?: {
-    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-    aggregatedTotal?: boolean; // include cumulative total in aggregated register
-  },
-) {
-  const containerSelector = MainView;
-  const account = state.SelectedAccount;
-  const opts = {
-    negated: false,
-    aggregatedTotal: false,
-    exclude: state.View.ExcludeSubAccounts,
-  };
-  Object.assign(opts, options);
-  // clear out the container
-  emptyElement(containerSelector);
-  addIncludeSubAccountsInput(containerSelector, state, actions);
-  addAggregateInput(containerSelector, state, actions);
-  if (state.View.Aggregate == "None") {
-    addIncludeNotesInput(containerSelector, state, actions);
-    addShowLocationInput(containerSelector, state, actions);
-  } else {
-    addAggregationStyleInput(containerSelector, state, actions);
-    if (state.View.ShowSubAccounts) {
-      addSubAccountMaxInput(containerSelector, state, actions);
-      addExcludedSubAccountsSpan(containerSelector, account, state, actions);
+export type TableCell = {
+  text: string;
+  isAmount: boolean;
+};
+
+export type PostingTableRow = {
+  posting: Posting;
+  cells: TableCell[];
+  notes: string | null;
+};
+
+export type PostingTableModel = {
+  mode: "full";
+  account: Account;
+  showSubAccounts: boolean;
+  showNotes: boolean;
+  showLocation: boolean;
+  columns: string[];
+  rows: PostingTableRow[];
+};
+
+export type AggregatedCell = {
+  group: PostingGroup;
+  text: string;
+  isAmount: boolean;
+};
+
+export type AggregatedRegisterModel = {
+  mode: "aggregated";
+  account: Account;
+  aggregatedTotal: boolean;
+  columns: string[];
+  rows: AggregatedCell[][];
+};
+
+export type SubAccountHeader = {
+  account?: Account;
+  label: string;
+};
+
+export type AggregatedSubAccountsRegisterModel = {
+  mode: "aggregated-subaccounts";
+  account: Account;
+  aggregatedTotal: boolean;
+  subAccountHeaders: SubAccountHeader[];
+  rows: AggregatedCell[][];
+};
+
+export type RegisterModel =
+  | PostingTableModel
+  | AggregatedRegisterModel
+  | AggregatedSubAccountsRegisterModel;
+
+export function preparePostingTableModel(
+  account: Account,
+  postings: Posting[],
+  options: {
+    showSubAccounts?: boolean;
+    showLocation?: boolean;
+    showNotes?: boolean;
+  } = {},
+): PostingTableModel {
+  const showSubAccounts = Boolean(options.showSubAccounts);
+  const showLocation = Boolean(options.showLocation);
+  const showNotes = Boolean(options.showNotes);
+
+  const columns = showSubAccounts
+    ? ["Date", "Description", "SubAccount", "Account", "Amount", "Cum.Total"]
+    : ["Date", "Description", "Account", "Amount", "Balance", "Cum.Total"];
+  if (showLocation) columns.push("Location");
+
+  const total = new Amount(0, account.commodity);
+  const rows: PostingTableRow[] = postings.map((p) => {
+    total.addIn(p.quantity, p.transaction.posted);
+    const cells: TableCell[] = showSubAccounts
+      ? [
+          { text: dateToString(p.transaction.posted), isAmount: false },
+          { text: p.transaction.description, isAmount: false },
+          {
+            text: shortenAccountName(account.relativeName(p.account), 30),
+            isAmount: false,
+          },
+          { text: p.transaction.other(p).account.toString(), isAmount: false },
+          { text: p.quantity.toString(), isAmount: true },
+          { text: Amount.clone(total).toString(), isAmount: true },
+        ]
+      : [
+          { text: dateToString(p.transaction.posted), isAmount: false },
+          { text: p.transaction.description, isAmount: false },
+          { text: p.transaction.other(p).account.toString(), isAmount: false },
+          { text: p.quantity.toString(), isAmount: true },
+          { text: p.balance.toString(), isAmount: true },
+          { text: Amount.clone(total).toString(), isAmount: true },
+        ];
+    if (showLocation) {
+      cells.push({ text: p.transaction.location ?? "", isAmount: false });
     }
-  }
-  const groupKey = Aggregation[state.View.Aggregate];
-  if (groupKey) {
-    if (state.View.ShowSubAccounts)
-      viewRegisterAggregatedWithSubAccounts(
-        containerSelector,
-        groupKey,
-        account,
-        state,
-        actions,
-        opts,
-      );
-    else
-      viewRegisterAggregated(
-        containerSelector,
-        groupKey,
-        account,
-        state,
-        actions,
-        opts,
-      );
-  } else {
-    if (state.View.ShowSubAccounts)
-      viewRegisterFullWithSubAccounts(containerSelector, account, state, opts);
-    else viewRegisterFull(containerSelector, account, state, opts);
-  }
+    return {
+      posting: p,
+      cells,
+      notes: showNotes
+        ? p.transaction.notes
+          ? p.transaction.notes.join("; ")
+          : ""
+        : null,
+    };
+  });
+
+  return {
+    mode: "full",
+    account,
+    showSubAccounts,
+    showNotes,
+    showLocation,
+    columns,
+    rows,
+  };
 }
 
-function viewRegisterAggregated(
-  containerSelector: string,
+export function renderPostingTable(
+  container: HTMLElement,
+  model: PostingTableModel,
+): void {
+  const table = createDataTable(container, model.columns);
+  const tbody = table.append("tbody");
+  model.rows.forEach((row, i) => {
+    const even = i % 2 == 0;
+    tbody
+      .append("tr")
+      .classed("even", even)
+      .selectAll("td")
+      .data(row.cells)
+      .join("td")
+      .classed("amount", (cell) => cell.isAmount)
+      .attr("rowspan", (_, colIdx) =>
+        colIdx == 0 && model.showNotes ? 2 : null,
+      )
+      .text((cell) => cell.text);
+    if (model.showNotes) {
+      tbody
+        .append("tr")
+        .classed("even", even)
+        .append("td")
+        .attr("colspan", model.columns.length - 1)
+        .text(row.notes ?? "");
+    }
+  });
+}
+
+function prepareAggregatedModel(
   groupKey: TimeInterval,
   account: Account,
   state: Readonly<AppState>,
-  actions: ViewActions,
-  options: {
-    negated: boolean;
-    aggregatedTotal: boolean;
-  },
-) {
-  const labels = ["Date", "Amount"];
-  if (options.aggregatedTotal) labels.push("Cum.Total");
-  const table = addTableWithHeader(containerSelector, labels);
+  aggregatedTotal: boolean,
+): AggregatedRegisterModel {
+  const columns = ["Date", "Amount"];
+  if (aggregatedTotal) columns.push("Cum.Total");
   const data = groupBy(
     trimToDateRange(account.postings, state.StartDate, state.EndDate),
     groupKey,
@@ -106,40 +189,31 @@ function viewRegisterAggregated(
     state.EndDate,
   );
   const style = state.View.AggregationStyle;
-  table
-    .append("tbody")
-    .selectAll("tr")
-    .data(data)
-    .join("tr")
-    .classed("even", (_, i) => i % 2 == 0)
-    .selectAll("td")
-    .data((g) => {
-      const row: [PostingGroup, (g: PostingGroup) => string, string][] = [
-        [g, (g) => dateToString(g.date), "date"],
-        [g, (g) => balanceOrSum(g, style).toString(), "amount"],
-      ];
-      if (options.aggregatedTotal)
-        row.push([g, (g) => g.total.toString(), "amount"]);
-      return row;
-    })
-    .join("td")
-    .classed("amount", ([, , c]) => c == "amount")
-    .text(([g, v]) => v(g))
-    .on("click", (_, [g]) => actions.openDetails(g));
+  const rows = data.map((g) => {
+    const cells: AggregatedCell[] = [
+      { group: g, text: dateToString(g.date), isAmount: false },
+      { group: g, text: balanceOrSum(g, style).toString(), isAmount: true },
+    ];
+    if (aggregatedTotal) {
+      cells.push({ group: g, text: g.total.toString(), isAmount: true });
+    }
+    return cells;
+  });
+  return {
+    mode: "aggregated",
+    account,
+    aggregatedTotal,
+    columns,
+    rows,
+  };
 }
 
-function viewRegisterAggregatedWithSubAccounts(
-  containerSelector: string,
+function prepareAggregatedWithSubAccountsModel(
   groupKey: TimeInterval,
   account: Account,
   state: Readonly<AppState>,
-  actions: ViewActions,
-  options: {
-    negated: boolean;
-    aggregatedTotal: boolean;
-    exclude: Account[];
-  },
-) {
+  options: { negated: boolean; aggregatedTotal: boolean },
+): AggregatedSubAccountsRegisterModel {
   const dates = groupKey.range(state.StartDate, state.EndDate);
   const groups = groupByWithSubAccounts(
     account,
@@ -147,239 +221,210 @@ function viewRegisterAggregatedWithSubAccounts(
     state.View.AggregatedSubAccountMax,
     state.StartDate,
     state.EndDate,
-    { ...options, includeClosed: state.ShowClosedAccounts },
+    {
+      negated: options.negated,
+      exclude: state.View.ExcludeSubAccounts,
+      includeClosed: state.ShowClosedAccounts,
+    },
   );
-  // convert the vertical groups into horizontal row data
+  const maxLabelLength = Math.round(150 / state.View.AggregatedSubAccountMax);
+  const subAccountHeaders: SubAccountHeader[] = groups.map((g) => ({
+    account: g.account,
+    label: g.account
+      ? shortenAccountName(account.relativeName(g.account), maxLabelLength)
+      : "Other",
+  }));
+
+  const style = state.View.AggregationStyle;
   const total = new Amount(0, account.commodity);
-  const data = dates.map((date, i) => {
+  const rows: AggregatedCell[][] = dates.map((date, i) => {
     const balance = new Amount(0, account.commodity);
     const sum = new Amount(0, account.commodity);
     const postings: Posting[] = [];
-    const row = groups.map((gs) => {
+    const periodGroups = groups.map((gs) => {
       const g = gs.groups[i];
-      if (g.date.getTime() != date.getTime())
+      if (g.date.getTime() != date.getTime()) {
         throw new Error("date mismatch transposing groups");
+      }
       postings.push(...g.postings);
       sum.addIn(g.sum, g.date);
       balance.addIn(g.balance, g.date);
       return g;
     });
     total.addIn(sum, date);
-    row.push({
-      date: date,
+    const totalGroup: PostingGroup = {
+      date,
       postings,
       sum,
       total: Amount.clone(total),
       balance,
+    };
+    const rowGroups = [...periodGroups, totalGroup];
+    const cells: AggregatedCell[] = rowGroups.map((g) => ({
+      group: g,
+      text: balanceOrSum(g, style).toString(),
+      isAmount: true,
+    }));
+    cells.unshift({
+      group: rowGroups[0],
+      text: dateToString(date),
+      isAmount: false,
     });
-    return row;
+    if (options.aggregatedTotal) {
+      cells.push({
+        group: totalGroup,
+        text: totalGroup.total.toString(),
+        isAmount: true,
+      });
+    }
+    return cells;
   });
-  const table = select(containerSelector)
-    .append("table")
-    .classed("data-table", true);
+
+  return {
+    mode: "aggregated-subaccounts",
+    account,
+    aggregatedTotal: options.aggregatedTotal,
+    subAccountHeaders,
+    rows,
+  };
+}
+
+export function prepareRegisterModel(
+  state: Readonly<AppState>,
+  options: ViewCategoryOptions = {},
+): RegisterModel {
+  const account = state.SelectedAccount;
+  const negated = Boolean(options.negated);
+  const aggregatedTotal = Boolean(options.aggregatedTotal);
+  const groupKey = Aggregation[state.View.Aggregate];
+
+  if (groupKey) {
+    if (state.View.ShowSubAccounts) {
+      return prepareAggregatedWithSubAccountsModel(groupKey, account, state, {
+        negated,
+        aggregatedTotal,
+      });
+    }
+    return prepareAggregatedModel(groupKey, account, state, aggregatedTotal);
+  }
+
+  const postings = state.View.ShowSubAccounts
+    ? account.withAllChildPostings(state.StartDate, state.EndDate, {
+        exclude: state.View.ExcludeSubAccounts,
+        includeClosed: state.ShowClosedAccounts,
+      })
+    : trimToDateRange(account.postings, state.StartDate, state.EndDate);
+
+  return preparePostingTableModel(account, postings, {
+    showSubAccounts: state.View.ShowSubAccounts,
+    showLocation: state.View.ShowLocation,
+    showNotes: state.View.ShowNotes,
+  });
+}
+
+export function renderRegister(
+  container: HTMLElement,
+  model: RegisterModel,
+  actions: ViewActions,
+): void {
+  container.replaceChildren();
+  if (model.mode === "full") {
+    renderPostingTable(container, model);
+    return;
+  }
+
+  if (model.mode === "aggregated") {
+    const table = createDataTable(container, model.columns);
+    table
+      .append("tbody")
+      .selectAll("tr")
+      .data(model.rows)
+      .join("tr")
+      .classed("even", (_, i) => i % 2 == 0)
+      .selectAll("td")
+      .data((row) => row)
+      .join("td")
+      .classed("amount", (c) => c.isAmount)
+      .classed("clickable", true)
+      .text((c) => c.text)
+      .on("click", (_, c) => actions.openDetails(c.group));
+    return;
+  }
+
+  const table = select(container).append("table").classed("data-table", true);
   const header = table.append("thead").append("tr");
-  const maxLabelLength = Math.round(150 / state.View.AggregatedSubAccountMax);
   header
     .selectAll("th")
-    .data(groups.map((g) => g.account))
+    .data(model.subAccountHeaders)
     .join("th")
-    .on("click", (_, d) => {
-      if (!d) return;
-      actions.excludeSubAccount(d);
+    .classed("clickable", (h) => Boolean(h.account))
+    .on("click", (_, h) => {
+      if (h.account) actions.excludeSubAccount(h.account);
     })
-    .text((a?: Account) =>
-      a ? shortenAccountName(account.relativeName(a), maxLabelLength) : "Other",
-    );
+    .text((h) => h.label);
   header.insert("th", ":first-child").text("Date");
   header.append("th").text("Total");
-  if (options.aggregatedTotal) header.append("th").text("Cum.Total");
-  const style = state.View.AggregationStyle;
+  if (model.aggregatedTotal) header.append("th").text("Cum.Total");
+
   table
     .append("tbody")
     .selectAll("tr")
-    .data(data)
+    .data(model.rows)
     .join("tr")
     .classed("even", (_, i) => i % 2 == 0)
     .selectAll("td")
-    .data((row) => {
-      const total = row[row.length - 1];
-      const columns: [PostingGroup, (g: PostingGroup) => string, string][] =
-        row.map((g) => [g, (g) => balanceOrSum(g, style).toString(), "amount"]);
-      // prepend date
-      columns.unshift([row[0], (g) => dateToString(g.date), "date"]);
-      // append cumulative total
-      if (options.aggregatedTotal)
-        columns.push([total, (g) => g.total.toString(), "amount"]);
-      return columns;
-    })
+    .data((row) => row)
     .join("td")
-    .classed("amount", ([, , c]) => c == "amount")
-    .text(([g, v]) => v(g))
-    .on("click", (_, [g]) => actions.openDetails(g, true));
+    .classed("amount", (c) => c.isAmount)
+    .classed("clickable", true)
+    .text((c) => c.text)
+    .on("click", (_, c) => actions.openDetails(c.group, true));
 }
 
-function viewRegisterFull(
-  containerSelector: string,
-  account: Account,
-  state: Readonly<AppState>,
-  options: {
-    negated: boolean;
-  },
-) {
-  const data = trimToDateRange(
-    account.postings,
-    state.StartDate,
-    state.EndDate,
-  );
-  renderPostings(account, data, containerSelector, {
-    ...options,
-    showLocation: state.View.ShowLocation,
-    showNotes: state.View.ShowNotes,
-  });
-}
-
-export function renderPostings(
-  account: Account,
-  data: Posting[],
-  containerSelector: string,
-  optionOverrides: {
-    negated: boolean;
-    showLocation?: boolean;
-    showNotes?: boolean;
-  },
-) {
-  const options = {
-    negated: false,
-    showLocation: false,
-    showNotes: false,
-  };
-  Object.assign(options, optionOverrides);
-  const labels = [
-    "Date",
-    "Description",
-    "Account",
-    "Amount",
-    "Balance",
-    "Cum.Total",
-  ];
-  if (options.showLocation) labels.push("Location");
-  const table = addTableWithHeader(containerSelector, labels);
-  const total = new Amount(0, account.commodity);
-
-  const tbody = table.append("tbody");
-  data.forEach((p, i) => {
-    total.addIn(p.quantity, p.transaction.posted);
-    const values = [
-      [dateToString(p.transaction.posted), "date"],
-      [p.transaction.description, "text"],
-      [p.transaction.other(p).account, "account"],
-      [p.quantity, "amount"],
-      [p.balance, "amount"],
-      [Amount.clone(total), "amount"],
+export const RegisterView: ViewDefinition<RegisterModel> = {
+  id: "Register",
+  label: "Register",
+  controls(state, actions): ControlSpec[] {
+    const controls: ControlSpec[] = [
+      {
+        kind: "checkbox",
+        id: "includeSubAccounts",
+        label: "SubAccounts",
+        checked: state.View.ShowSubAccounts,
+        onChange: (checked) =>
+          actions.setViewOption({ ShowSubAccounts: checked }),
+      },
+      aggregateControl(state, actions, true),
     ];
-    if (options.showLocation)
-      values.push([p.transaction.location ?? "", "text"]);
-    const even = i % 2 == 0;
-    tbody
-      .append("tr")
-      .classed("even", even)
-      .selectAll("td")
-      .data(values)
-      .join("td")
-      .classed("amount", ([, c]) => c == "amount")
-      .attr("rowspan", (_, colIdx) =>
-        colIdx == 0 && options.showNotes ? 2 : null,
-      )
-      .text(([v]) => v.toString());
-    if (options.showNotes) {
-      tbody
-        .append("tr")
-        .classed("even", even)
-        .append("td")
-        .attr("colspan", labels.length - 1)
-        .text(p.transaction.notes ? p.transaction.notes.join("; ") : "");
+    if (state.View.Aggregate == "None") {
+      controls.push(
+        {
+          kind: "checkbox",
+          id: "includeNotes",
+          label: "Show Notes",
+          checked: state.View.ShowNotes,
+          onChange: (checked) => actions.setViewOption({ ShowNotes: checked }),
+        },
+        {
+          kind: "checkbox",
+          id: "showLocation",
+          label: "Show Location",
+          checked: state.View.ShowLocation,
+          onChange: (checked) =>
+            actions.setViewOption({ ShowLocation: checked }),
+        },
+      );
+    } else {
+      controls.push(aggregationStyleControl(state, actions));
+      if (state.View.ShowSubAccounts) {
+        controls.push(
+          subAccountMaxControl(state, actions),
+          excludedSubAccountsControl(state.SelectedAccount, state, actions),
+        );
+      }
     }
-  });
-}
-
-function viewRegisterFullWithSubAccounts(
-  containerSelector: string,
-  account: Account,
-  state: Readonly<AppState>,
-  options: {
-    negated: boolean;
-    exclude: Account[];
+    return controls;
   },
-) {
-  const data = account.withAllChildPostings(state.StartDate, state.EndDate, {
-    exclude: options.exclude,
-    includeClosed: state.ShowClosedAccounts,
-  });
-  renderPostingsWithSubAccounts(account, data, containerSelector, {
-    ...options,
-    showLocation: state.View.ShowLocation,
-    showNotes: state.View.ShowNotes,
-  });
-}
-
-export function renderPostingsWithSubAccounts(
-  account: Account,
-  data: Posting[],
-  containerSelector: string,
-  optionOverrides: {
-    negated: boolean;
-    showLocation?: boolean;
-    showNotes?: boolean;
-  },
-) {
-  const options = {
-    showLocation: false,
-    showNotes: false,
-  };
-  Object.assign(options, optionOverrides);
-  const labels = [
-    "Date",
-    "Description",
-    "SubAccount",
-    "Account",
-    "Amount",
-    "Cum.Total",
-  ];
-  if (options.showLocation) labels.push("Location");
-  const table = addTableWithHeader(containerSelector, labels);
-  const total = new Amount(0, account.commodity);
-  const tbody = table.append("tbody");
-  data.forEach((p, i) => {
-    total.addIn(p.quantity, p.transaction.posted);
-    const values = [
-      [dateToString(p.transaction.posted), "date"],
-      [p.transaction.description, "text"],
-      [shortenAccountName(account.relativeName(p.account), 30), "account"],
-      [p.transaction.other(p).account, "account"],
-      [p.quantity, "amount"],
-      [Amount.clone(total), "amount"],
-    ];
-    if (options.showLocation)
-      values.push([p.transaction.location ?? "", "text"]);
-    const even = i % 2 == 0;
-    tbody
-      .append("tr")
-      .classed("even", even)
-      .selectAll("td")
-      .data(values)
-      .join("td")
-      .classed("amount", ([, c]) => c == "amount")
-      .attr("rowspan", (_, colIdx) =>
-        colIdx == 0 && options.showNotes ? 2 : null,
-      )
-      .text(([v]) => v.toString());
-    if (options.showNotes) {
-      tbody
-        .append("tr")
-        .classed("even", even)
-        .append("td")
-        .attr("colspan", labels.length - 1)
-        .text(p.transaction.notes ? p.transaction.notes.join("; ") : "");
-    }
-  });
-}
+  prepare: prepareRegisterModel,
+  render: renderRegister,
+};
