@@ -5,7 +5,7 @@ import (
 	"io"
 	"sort"
 
-	"github.com/mkobetic/coin"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 func init() {

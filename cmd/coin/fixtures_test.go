@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/assert"
-	"github.com/mkobetic/coin/check"
+	"github.com/mkobetic/coin/internal/assert"
+	"github.com/mkobetic/coin/internal/check"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 func TestFixtures(t *testing.T) {

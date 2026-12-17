@@ -2,12 +2,11 @@ BUILT := $(shell date -u '+%Y-%m-%d %I:%M:%S')
 COMMIT := $(shell git rev-parse HEAD)
 BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 GO_VERSION := $(shell go version)
-GOPATH1 := $(shell echo $(GOPATH) | cut -f 1 -d:)
 
-LDFLAGS += -X "github.com/mkobetic/coin.Built=$(BUILT)"
-LDFLAGS += -X "github.com/mkobetic/coin.Commit=$(COMMIT)"
-LDFLAGS += -X "github.com/mkobetic/coin.Branch=$(BRANCH)"
-LDFLAGS += -X "github.com/mkobetic/coin.GoVersion=$(GO_VERSION)"
+LDFLAGS += -X "github.com/mkobetic/coin/internal/coin.Built=$(BUILT)"
+LDFLAGS += -X "github.com/mkobetic/coin/internal/coin.Commit=$(COMMIT)"
+LDFLAGS += -X "github.com/mkobetic/coin/internal/coin.Branch=$(BRANCH)"
+LDFLAGS += -X "github.com/mkobetic/coin/internal/coin.GoVersion=$(GO_VERSION)"
 
 BUILD := CGO_ENABLED=0 go install
 TEST := CGO_ENABLED=0 go test
@@ -17,22 +16,22 @@ BINARIES := coin gc2coin ofx2coin csv2coin gen2coin coin2html
 
 build: $(BINARIES)
 
-coin: *.go cmd/coin/*.go
+coin: internal/coin/*.go cmd/coin/*.go
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/coin
 
-gc2coin: *.go cmd/gc2coin/*.go
+gc2coin: internal/coin/*.go internal/gnucash/*.go cmd/gc2coin/*.go
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/gc2coin
 
-ofx2coin: *.go cmd/ofx2coin/*.go
+ofx2coin: internal/coin/*.go cmd/ofx2coin/*.go
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/ofx2coin
 
-csv2coin: *.go cmd/csv2coin/*.go
+csv2coin: internal/coin/*.go cmd/csv2coin/*.go
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/csv2coin
 
-gen2coin: *.go cmd/gen2coin/*.go
+gen2coin: internal/coin/*.go cmd/gen2coin/*.go
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/gen2coin
 
-coin2html: *.go cmd/coin2html/*.go cmd/coin2html/js/src/*.ts cmd/coin2html/js/*.html cmd/coin2html/js/*.css
+coin2html: internal/coin/*.go cmd/coin2html/*.go cmd/coin2html/js/src/*.ts cmd/coin2html/js/*.html cmd/coin2html/js/*.css
 	go generate ./cmd/coin2html
 	$(BUILD) -ldflags '$(LDFLAGS)' ./cmd/coin2html
 
@@ -41,9 +40,6 @@ examples/yearly/viewer/index.html: coin2html
 	coin2html >$(COINDB)/viewer/index.html
 
 examples: examples/yearly/viewer/index.html
-
-dfa: dfa.bash
-	cp ./dfa.bash $(GOPATH1)/bin/
 
 test: test-go test-fixtures test-ts
 

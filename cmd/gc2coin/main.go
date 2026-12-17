@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/gnucash"
+	"github.com/mkobetic/coin/internal/coin"
+	"github.com/mkobetic/coin/internal/gnucash"
 )
 
 const usage = `Usage: gc2coin [flags]

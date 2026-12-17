@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/internal/assert"
 )
 
 func Test_TrimWS(t *testing.T) {

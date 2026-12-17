@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/check"
+	"github.com/mkobetic/coin/internal/check"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 func init() {

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/check"
-	"github.com/mkobetic/coin/rex"
+	"github.com/mkobetic/coin/internal/check"
+	"github.com/mkobetic/coin/internal/coin"
+	"github.com/mkobetic/coin/internal/rex"
 )
 
 var separator = []byte("---")

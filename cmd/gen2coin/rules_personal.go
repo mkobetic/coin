@@ -3,7 +3,7 @@ package main
 import (
 	"strings"
 
-	"github.com/mkobetic/coin"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 const sample1setup = `

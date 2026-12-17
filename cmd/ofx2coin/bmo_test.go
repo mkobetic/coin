@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/internal/assert"
 )
 
 func Test_BMOReader(t *testing.T) {

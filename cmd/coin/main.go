@@ -7,7 +7,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/mkobetic/coin/check"
+	"github.com/mkobetic/coin/internal/check"
 )
 
 var (
