@@ -1,13 +1,13 @@
 # Coin — Agent Guidelines
 
-`coin` is a plain-text accounting (PTA) system inspired by `ledger-cli`, designed around multi-file ledgers (`$COINDB`) and strict upfront commodity and account declarations.
+`coin` is a plain-text accounting (PTA) system inspired by `ledger-cli`, designed around multi-file journals (`$COINDB`) and strict upfront commodity and account declarations.
 
 ## Dual-Project Architecture
 
 This repository contains two distinct projects that are developed somewhat independently and coupled only through a narrow build and JSON data boundary:
 
 1. **Main Go Project (Repository Root & `cmd/*`)**
-   - Module `github.com/mkobetic/coin` (Go 1.24): core accounting domain, parser, and ledger engine at the repository root, plus internal packages:
+   - Module `github.com/mkobetic/coin` (Go 1.24): core accounting domain, parser, and journal engine at the repository root, plus internal packages:
      - `assert/`: lightweight unit-test assertion helpers (`Equal`, `EqualStrings`, `NoError`, `True`, `False`, `NotNil`) used by `*_test.go`
      - `check/` & `check/warn/`: fatal CLI/parser assertions (`check.If`, `check.NoError` exit with status 1) and warning helpers
      - `rex/`: thin `regexp` wrapper supporting composable regexes (`rex.MustCompile`) and named submatch maps (`Match`)
@@ -17,8 +17,8 @@ This repository contains two distinct projects that are developed somewhat indep
      - `cmd/gc2coin`: GnuCash XML v2 importer
      - `cmd/ofx2coin`: OFX/QFX importer
      - `cmd/csv2coin`: CSV importer
-     - `cmd/gen2coin`: sample ledger generator
-     - `cmd/coin2html`: single-file HTML viewer generator (Go wrapper that serializes ledger data as JSON and embeds the built JS viewer)
+     - `cmd/gen2coin`: sample journal generator
+     - `cmd/coin2html`: single-file HTML viewer generator (Go wrapper that serializes journal data as JSON and embeds the built JS viewer)
 2. **JS/TS Viewer Subproject (`cmd/coin2html/js/`)**
    - Standalone TypeScript + D3.js + `esbuild` single-page application that bundles `src/ui.ts` into `dist/app.js`.
    - Has its own dependencies (`package.json`), test suite (`node --test`), linter/formatter (`biome`), and local agent rules in [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md).
@@ -44,16 +44,16 @@ This repository contains two distinct projects that are developed somewhat indep
   - Precision (decimal places) is strictly dictated by the `Commodity` (`commodity.Decimals`), never inferred from amount literals.
   - Computations truncate to the commodity's decimal places at every step.
   - `Amount` implements `fmt.Formatter`: `%f`/`%a` prints plain fixed-point numbers, `%d` prints with comma thousands separators (used by the `-ts` CLI flag), and `%#v` prints the internal rational representation. Input parsing (`AmountREX`) accepts optional comma thousands separators (e.g. `1,000.00 CAD`).
-- **Strict upfront definitions & global ledger state (`coin.go`, `account.go`, `commodity.go`)**:
+- **Strict upfront definitions & global journal state (`coin.go`, `account.go`, `commodity.go`)**:
   - Accounts and commodities are never inferred; `LoadAll()` loads `commodities.coin`, prices (`prices.coin` or `*.prices`), `accounts.coin`, and transaction `*.coin` files from `$COINDB`, then runs `ResolveAll()` (`ResolvePrices`, `ResolveAccounts`, `ResolveTransactions`).
-  - Ledger state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state via `coin.Reset()` (or save/restore helpers).
+  - Journal state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state via `coin.Reset()` (or save/restore helpers).
   - Accounts are single-commodity. Account patterns support shortened paths and `::` wildcards (`ToRegex`, `MustFindAccount`).
   - Commodity names have strict character rules (no whitespace, no prefix symbols like `$10`) so quoting is never needed.
 - **Source locations (`Location()`)**:
-  - Top-level parsed ledger entities (`Account`, `Commodity`, `Transaction`, `Price`, `Include`, `Test`) record their `file:line` origin via `Location()` to support editor navigation and diagnostics (`Posting` refers to `Transaction.Location()`). Preserve location tracking when modifying parsers or AST structs.
+  - Top-level parsed journal entities (`Account`, `Commodity`, `Transaction`, `Price`, `Include`, `Test`) record their `file:line` origin via `Location()` to support editor navigation and diagnostics (`Posting` refers to `Transaction.Location()`). Preserve location tracking when modifying parsers or AST structs.
 - **`cmd/coin` subcommand pattern (`cmd/coin/main.go`)**:
   - Subcommands register aliases in `init()` and implement the `command` interface (`newCommand`, `init`, `execute(io.Writer)`).
-  - Keep `execute(io.Writer)` writing only to its `io.Writer` and keep `newCommand` returning a fresh struct with its own `flag.FlagSet` so `coin test` can invoke subcommands repeatedly against an already-loaded ledger.
+  - Keep `execute(io.Writer)` writing only to its `io.Writer` and keep `newCommand` returning a fresh struct with its own `flag.FlagSet` so `coin test` can invoke subcommands repeatedly against an already-loaded journal.
 
 ## Testing & CLI Fixture Tests (`tests/**/*.test`)
 

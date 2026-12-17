@@ -146,7 +146,7 @@ func Test_TransactionSortingEqualityAndMerge(t *testing.T) {
 }
 
 func Test_TransactionPostMoveDropAndWrite(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	c := &Commodity{Id: "CAD", Decimals: 2}
 	c2 := &Commodity{Id: "NBC814", Decimals: 4}
 	a1 := &Account{Name: "Bank", FullName: "Assets:Bank", Commodity: c}

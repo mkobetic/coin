@@ -182,15 +182,16 @@ func (cmd *cmdRegister) period() *timeReducer {
 func (cmd *cmdRegister) trim(ps []*coin.Posting) postings {
 	ps = trim(ps, cmd.begin, cmd.end)
 	if len(cmd.payee) > 0 {
+		pattern := cmd.payee
 		inverted := false
-		if cmd.payee[0] == '!' {
+		if pattern[0] == '!' {
 			inverted = true
-			cmd.payee = cmd.payee[1:]
+			pattern = pattern[1:]
 		}
 		var pps []*coin.Posting
-		r := regexp.MustCompile("(?i)" + cmd.payee)
+		r := regexp.MustCompile("(?i)" + pattern)
 		for _, p := range ps {
-			if match := r.MatchString(p.Transaction.Description); match && !inverted || !match && inverted {
+			if r.MatchString(p.Transaction.Description) != inverted {
 				pps = append(pps, p)
 			}
 		}

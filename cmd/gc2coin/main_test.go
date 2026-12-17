@@ -11,7 +11,7 @@ import (
 	"github.com/mkobetic/coin/assert"
 )
 
-func seedMultiYearLedger(t *testing.T) {
+func seedMultiYearJournal(t *testing.T) {
 	t.Helper()
 	coin.Reset()
 	t.Cleanup(coin.Reset)
@@ -57,7 +57,7 @@ account Expenses:Food
 }
 
 func TestExportToStdoutAndLedgerFormat(t *testing.T) {
-	seedMultiYearLedger(t)
+	seedMultiYearJournal(t)
 
 	var out bytes.Buffer
 	export("", false, true, &out)
@@ -71,7 +71,7 @@ func TestExportToStdoutAndLedgerFormat(t *testing.T) {
 }
 
 func TestExportSingleFileDirectory(t *testing.T) {
-	seedMultiYearLedger(t)
+	seedMultiYearJournal(t)
 	dir := t.TempDir()
 
 	export(dir, false, false, nil)
@@ -105,7 +105,7 @@ func TestExportSingleFileDirectory(t *testing.T) {
 }
 
 func TestExportYearlySplitAndEmptySlices(t *testing.T) {
-	seedMultiYearLedger(t)
+	seedMultiYearJournal(t)
 	dir := t.TempDir()
 
 	export(dir, true, false, nil)

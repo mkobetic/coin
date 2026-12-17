@@ -117,7 +117,7 @@ func Test_RulesEdgeCases(t *testing.T) {
 	assert.True(t, rule.Account == nil)
 
 	// AccountRulesFor fallback to FindAccountOfxId
-	withCleanLedger(t)
+	withCleanJournal(t)
 	Load(strings.NewReader(`
 commodity CAD
   format 1.00 CAD

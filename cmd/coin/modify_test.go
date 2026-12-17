@@ -10,16 +10,16 @@ import (
 	"github.com/mkobetic/coin/assert"
 )
 
-func setupModifyLedger(t *testing.T) (dir, txFile string) {
+func setupModifyJournal(t *testing.T) (dir, txFile string) {
 	t.Helper()
 	dir = withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, "commodity CAD\n  format 1.00 CAD\n  default\n")
-	writeLedgerFile(t, dir, coin.AccountsFilename, `
+	writeJournalFile(t, dir, coin.CommoditiesFilename, "commodity CAD\n  format 1.00 CAD\n  default\n")
+	writeJournalFile(t, dir, coin.AccountsFilename, `
 account Assets:Bank
 account Expenses:Food
 account Expenses:Dining
 `)
-	txFile = writeLedgerFile(t, dir, "2020.coin", `
+	txFile = writeJournalFile(t, dir, "2020.coin", `
 2020/01/10 Coffee Shop ; #cat:drink
   Expenses:Food  1250.00 CAD ; #split:a
   Assets:Bank   -1250.00 CAD
@@ -32,7 +32,7 @@ account Expenses:Dining
 }
 
 func TestCmdModifyInPlaceFileRewrite(t *testing.T) {
-	_, txFile := setupModifyLedger(t)
+	_, txFile := setupModifyJournal(t)
 
 	// Move Expenses:Food -> Expenses:Dining and tag transaction & posting for Coffee Shop
 	cmd := (&cmdModify{}).newCommand("mod").(*cmdModify)

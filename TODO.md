@@ -5,47 +5,55 @@
 - register: sorting by quantity to aid finding largest transactions
 - register: show account balances with begin/end
 - stats: check closed accounts have 0 balance
-- register: show posting commodity (not just total commodity)
 - register: recursive prints transactions within the parent tree twice
 - register: recursive totals are useless
-- balance: csv, json, chart output
+- balance: csv, json output
 - register/balance: markdown output
 - register: more advanced filtering options
-- stats: aggregate transaction/price stats by time (-y, -q, -m) and begin/end
+- balance: support `!` negation on `-p` (parity with `register -p`)
+- stats: aggregate transaction/price stats by time (-y, -q, -m)
 
 #### ofx2coin
 
 - duplicate elimination too aggressive with identical transactions (e.g. 2x ROGERS top up for cell phones)
   ? duplicate transactions from the same source/file should be kept?
 - sanitize sensitive information, account/cc numbers
-- commodity mismatches (USD vs CAD)
-- use ofxid for deduping (need tags?)
+- detect/handle currency mismatches (OFX `CURDEF` vs target account commodity)
+- use OFX `FITID` (via tags) for deduping
 
 ### coin2html
 
 - show reconciliation state in balance view (last reconciled date? vs balance date?)
 - show reconciliation flag in non-aggregated register
-- filter subaccounts, payee, tag...
+- filter by payee, tag, and subaccounts (in non-aggregated views)
 - brush to select date range
 - buttons to reset To/From to Min/Max date
-- replace dateToString with d3.format
 - try d3 binning for groupBy utils
-- try d3 layouts
-- tooltips for columns, inputs and wherever useful
+- try d3-shape stack layout for aggregated register chart
+- tooltips for table columns and UI inputs
 - preserve UI state in history (make back/forward buttons work)
 - trim to time range on export (need to recalc posting balances!)
 - trim to account subtree (need to recalc outer posting balances!)
 - show commodities and prices
 - investment performance summary
+- add DOM & view-layer tests for `ui.ts` and `views*.ts` (see `doc/js-dom-testing-plan.md`)
 
 ### Issues
 
 - how to match :Acct when there's :XAcct as well?
+- register: show posting commodity (not just total commodity) — `printLong` currently prints the posting's commodity next to the parent-converted running total while omitting it on the posting quantity
+- `Commodity.NewAmountFloat` `int64` conversion can overflow (`commodity.go`)
+
+### Cleanup / Maintenance
+
+- remove unused legacy `cmd/coin/charts.go` and `decode()` in `cmd/coin/utils.go`
+- upgrade deprecated `actions/checkout@v2` and `actions/setup-go@v2` in `.github/workflows/test.yaml` and `.github/workflows/release.yaml`
+- consider removing unused `csv_acctid` (and eventually obsolete `ofx_bankid`/`ofx_acctid`) in `account.go`
 
 ### Maybe
 
 - backfill prices from transactions
-- filter out closed accounts where it makes sense (ditch the 0 balance filtering)
+- balance: filter out closed accounts (ditch the 0 balance filtering)
 - commodity renames?
 - language server?
 - lots/costs

@@ -25,7 +25,7 @@ func (*cmdStats) newCommand(names ...string) command {
 	cmd.FlagSet = newCommand(&cmd, names...)
 	setUsage(cmd.FlagSet, `(stats|s) [flags]
 
-Perform checks and print statistics about the ledger.`)
+Perform checks and print statistics about the journal.`)
 	cmd.BoolVar(&cmd.dupes, "d", false, "check for duplicate transactions")
 	cmd.BoolVar(&cmd.unbalanced, "u", false, "check for unbalanced transactions")
 	cmd.BoolVar(&cmd.commodityMismatches, "c", false, "check for commodity mismatches")

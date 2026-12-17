@@ -1,4 +1,4 @@
-// Command gen2coin generates a ledger sample based on a specified time range and a set of internal rules.
+// Command gen2coin generates a journal sample based on a specified time range and a set of internal rules.
 package main
 
 import (
@@ -24,17 +24,17 @@ var (
 
 const usage = `Usage: gen2coin [flags] [directory path]
 
-Generates a ledger sample based on internally defined rules.
+Generates a journal sample based on internally defined rules.
 If directory path is absent, output transactions to stdout.
 Otherwise generates accounts, commodities and transactions files as directed.
 
 Flags:`
 
 func init() {
-	flag.Var(&begin, "b", "begin ledger on or after this date (default: -3 months)")
-	flag.Var(&end, "e", "end ledger on or before this date (default: today)")
-	flag.BoolVar(&byYear, "y", false, "split ledger into multiple files by year")
-	flag.BoolVar(&byMonth, "m", false, "split ledger into multiple files by month")
+	flag.Var(&begin, "b", "begin journal on or after this date (default: -3 months)")
+	flag.Var(&end, "e", "end journal on or before this date (default: today)")
+	flag.BoolVar(&byYear, "y", false, "split journal into multiple files by year")
+	flag.BoolVar(&byMonth, "m", false, "split journal into multiple files by month")
 	flag.BoolVar(&asJson, "j", false, "dump transactions only as JSON to Stdout")
 	flag.BoolVar(&withBalances, "wb", false, "include balances on postings")
 
@@ -63,7 +63,7 @@ func main() {
 		begin = end.AddDate(0, -3, 0)
 	}
 	transactions := generate(begin, end, withBalances)
-	writeLedger(dir, transactions, byYear, byMonth, asJson, os.Stdout)
+	writeJournal(dir, transactions, byYear, byMonth, asJson, os.Stdout)
 }
 
 func generate(begin, end time.Time, withBalances bool) samples {
@@ -84,7 +84,7 @@ func generate(begin, end time.Time, withBalances bool) samples {
 	return transactions
 }
 
-func writeLedger(dir string, transactions samples, byYear, byMonth, asJson bool, stdout io.Writer) {
+func writeJournal(dir string, transactions samples, byYear, byMonth, asJson bool, stdout io.Writer) {
 	if dir == "" { // just dump everything into stdout
 		if asJson {
 			encoder := json.NewEncoder(stdout)

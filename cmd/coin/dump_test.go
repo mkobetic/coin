@@ -13,7 +13,7 @@ import (
 func setupDumpFixture(t *testing.T) (dir, file string) {
 	t.Helper()
 	dir = withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, `
+	writeJournalFile(t, dir, coin.CommoditiesFilename, `
 commodity CAD
   note Canadian Dollar
   format 1,000.00 CAD
@@ -25,8 +25,8 @@ commodity USD
   symbol USD.TO
   nomarket
 `)
-	writeLedgerFile(t, dir, coin.PricesFilename, "P 2020/01/05 USD 1.30 CAD\n")
-	writeLedgerFile(t, dir, coin.AccountsFilename, `
+	writeJournalFile(t, dir, coin.PricesFilename, "P 2020/01/05 USD 1.30 CAD\n")
+	writeJournalFile(t, dir, coin.AccountsFilename, `
 account Assets:Bank
   note Checking
   commodity CAD
@@ -34,12 +34,12 @@ account Assets:Bank
 account Expenses:Food
   commodity CAD
 `)
-	writeLedgerFile(t, dir, coin.TransactionsFilename, `
+	writeJournalFile(t, dir, coin.TransactionsFilename, `
 2020/01/10 Coffee & Tea ; #cat:drink
   Expenses:Food 12.50 CAD
   Assets:Bank
 `)
-	file = writeLedgerFile(t, dir, "standalone.coin", `
+	file = writeJournalFile(t, dir, "standalone.coin", `
 commodity CAD
   format 1.00 CAD
   default

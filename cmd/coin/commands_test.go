@@ -38,10 +38,10 @@ func TestCmdVersionAndUsage(t *testing.T) {
 
 func TestSubcommandInitAndTrimLocation(t *testing.T) {
 	dir := withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, "commodity CAD\n  format 1.00 CAD\n  default\n")
-	writeLedgerFile(t, dir, coin.PricesFilename, "")
-	writeLedgerFile(t, dir, coin.AccountsFilename, "account Assets:Bank\naccount Expenses:Food\n")
-	writeLedgerFile(t, dir, coin.TransactionsFilename, "2020/01/01 Lunch ; #tag1\n  Expenses:Food 10.00 CAD\n  Assets:Bank\n")
+	writeJournalFile(t, dir, coin.CommoditiesFilename, "commodity CAD\n  format 1.00 CAD\n  default\n")
+	writeJournalFile(t, dir, coin.PricesFilename, "")
+	writeJournalFile(t, dir, coin.AccountsFilename, "account Assets:Bank\naccount Expenses:Food\n")
+	writeJournalFile(t, dir, coin.TransactionsFilename, "2020/01/01 Lunch ; #tag1\n  Expenses:Food 10.00 CAD\n  Assets:Bank\n")
 
 	for _, tc := range []struct {
 		name string

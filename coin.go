@@ -91,7 +91,7 @@ func marshalJSON(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}), nil
 }
 
-// Reset clears all loaded ledger state so tests and repeated runs start cleanly.
+// Reset clears all loaded journal state so tests and repeated runs start cleanly.
 func Reset() {
 	DefaultCommodityId = "CAD"
 	Commodities = map[string]*Commodity{}

@@ -84,7 +84,7 @@ func Test_AccountParseErrorsAndLocation(t *testing.T) {
 }
 
 func Test_AccountTreeHelpersAndCheckPostings(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	c := &Commodity{Id: "CAD", Decimals: 2}
 	root := &Account{Name: "Root", FullName: "Root", Commodity: c}
 	Root = root

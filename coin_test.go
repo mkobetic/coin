@@ -8,7 +8,7 @@ import (
 	"github.com/mkobetic/coin/assert"
 )
 
-func withCleanLedger(t *testing.T) {
+func withCleanJournal(t *testing.T) {
 	t.Helper()
 	origDefault := DefaultCommodityId
 	origCommodities := Commodities
@@ -34,7 +34,7 @@ func withCleanLedger(t *testing.T) {
 }
 
 func Test_Reset(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	DefaultCommodityId = "USD"
 	Commodities["USD"] = &Commodity{Id: "USD", Decimals: 2, Symbol: "USD"}
 	CommoditiesBySymbol["USD"] = Commodities["USD"]
@@ -59,7 +59,7 @@ func Test_Reset(t *testing.T) {
 }
 
 func Test_MustFindAccount(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	Commodities["CAD"] = &Commodity{Id: "CAD", Decimals: 2}
 	for _, name := range []string{
 		"Expenses",
@@ -99,7 +99,7 @@ func Test_MustFindAccount(t *testing.T) {
 
 func withTempDB(t *testing.T) string {
 	t.Helper()
-	withCleanLedger(t)
+	withCleanJournal(t)
 	dir := t.TempDir()
 	origDB := DB
 	origAcc := AccountsFile
@@ -161,7 +161,7 @@ func Test_LoadAllMultiFileLayout(t *testing.T) {
 }
 
 func Test_MustFindCommodityPanicsWhenMissing(t *testing.T) {
-	withCleanLedger(t)
+	withCleanJournal(t)
 	defer func() {
 		if r := recover(); r == nil {
 			t.Errorf("MustFindCommodity should have panicked for missing commodity")

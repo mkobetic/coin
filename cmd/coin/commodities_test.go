@@ -14,7 +14,7 @@ import (
 
 func TestCmdCommoditiesInitAndUnknownArg(t *testing.T) {
 	dir := withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, `
+	writeJournalFile(t, dir, coin.CommoditiesFilename, `
 commodity CAD
   format 1.00 CAD
   default
@@ -22,7 +22,7 @@ commodity CAD
 commodity USD
   format 1.00 USD
 `)
-	writeLedgerFile(t, dir, coin.PricesFilename, "P 2020/01/01 USD 1.30 CAD\n")
+	writeJournalFile(t, dir, coin.PricesFilename, "P 2020/01/01 USD 1.30 CAD\n")
 
 	// init without -p or arg loads only commodities
 	cmd := (&cmdCommodities{}).newCommand("com").(*cmdCommodities)
@@ -48,7 +48,7 @@ commodity USD
 
 func TestCmdCommoditiesGetQuotesOffline(t *testing.T) {
 	dir := withTempDB(t)
-	writeLedgerFile(t, dir, coin.CommoditiesFilename, `
+	writeJournalFile(t, dir, coin.CommoditiesFilename, `
 commodity CAD
   format 1.00 CAD
   default

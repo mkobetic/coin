@@ -29,7 +29,7 @@ func (*cmdTest) newCommand(names ...string) command {
 	cmd.FlagSet = newCommand(&cmd, names...)
 	setUsage(cmd.FlagSet, `(test|t)
 
-Execute any test clauses found in the ledger (see tests/ directory).
+Execute any test clauses found in the journal (see tests/ directory).
 If test result is empty, updates the test file with computed result.`)
 	cmd.BoolVar(&cmd.verbose, "v", false, "print OK result for every test, not just for each file")
 	return &cmd
