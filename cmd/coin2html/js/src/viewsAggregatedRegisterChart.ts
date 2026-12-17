@@ -1,3 +1,11 @@
+/**
+ * Stacked horizontal bar chart for period-aggregated subaccounts.
+ *
+ * `prepareAggregatedChartModel()` computes cumulative x-offsets (`offset`) and
+ * bar lengths (`width`) in pure data structs without mutating `PostingGroup`;
+ * `updateAggregatedChartTheme()` recolors layers, legend swatches, and
+ * contrast-matched labels in place via `data-series-index` on theme changes.
+ */
 import { axisLeft, axisTop } from "d3-axis";
 import { scaleLinear, scaleOrdinal, scaleTime } from "d3-scale";
 import { schemeCategory10, schemeTableau10 } from "d3-scale-chromatic";
@@ -52,6 +60,11 @@ export function chartPalette(theme: Theme): readonly string[] {
   return theme === "dark" ? schemeTableau10 : schemeCategory10;
 }
 
+/**
+ * Picks dark or light label ink based on perceived luminance (BT.601) of a hex
+ * bar/swatch fill so overlaid numbers and legend labels stay readable on bright
+ * series colors (such as yellow-green or cyan).
+ */
 export function contrastTextColor(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
   if (!m) return "#ffffff";
@@ -96,6 +109,9 @@ export function prepareAggregatedChartModel(
     segments: [],
   }));
 
+  // Compute horizontal stacking offsets left-to-right for each time bucket.
+  // Negative amounts (after applying `negated` for Income/Liabilities) clamp
+  // to 0 because stacked bar lengths cannot be negative.
   let maxValue = 0;
   dates.forEach((_, i) => {
     let offset = 0;
@@ -175,6 +191,8 @@ export function renderAggregatedChart(
 
   const x = scaleLinear([0, model.maxValue], [0, width]).nice();
   const y = scaleTime([model.startDate, model.endDate], [0, plotHeight]);
+  // Pass discrete series indices (not a `[0, max]` numeric extent) because
+  // `scaleOrdinal` maps each distinct domain element to the next palette color.
   const z = scaleOrdinal(
     model.series.map((_, i) => i),
     chartPalette(getCurrentTheme()),
@@ -265,6 +283,10 @@ export function renderAggregatedChart(
     );
 }
 
+/**
+ * Updates bar, legend, and contrast-matched text fills in place on theme
+ * toggle without re-aggregating postings or rebuilding the SVG geometry.
+ */
 export function updateAggregatedChartTheme(
   container: HTMLElement,
   theme: Theme,

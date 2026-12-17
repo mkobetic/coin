@@ -1,3 +1,11 @@
+/**
+ * Declarative view toolbar renderer and shared DOM/accessibility primitives.
+ *
+ * Instead of tearing down and rebuilding `#viewControls` on every state change
+ * (which drops keyboard focus from active number/checkbox inputs),
+ * `syncViewControls()` compares a structural signature of the controls and
+ * updates existing DOM elements in place whenever the control set is unchanged.
+ */
 import { select } from "d3-selection";
 
 export type CheckboxControlSpec = {
@@ -60,6 +68,11 @@ export function renderEmptyState(
   select(container).append("p").attr("class", "empty-state").text(message);
 }
 
+/**
+ * Triggers `handler` on Enter or Space for non-`<button>` interactive elements
+ * (such as clickable table rows, headers, and SVG treemap nodes), preventing
+ * Space from scrolling the container.
+ */
 export function onActivateKey(e: KeyboardEvent, handler: () => void): void {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
@@ -79,8 +92,14 @@ export function createDataTable(container: HTMLElement, labels: string[]) {
   return table;
 }
 
+// Holds the latest `ControlSpec` callbacks per toolbar container so event
+// listeners attached once during `buildControls()` always invoke fresh state
+// handlers even after in-place value updates.
 const activeSpecs = new WeakMap<HTMLElement, Map<string, ControlSpec>>();
 
+// Structural fingerprint of the rendered controls: if this changes (e.g.
+// toggling Aggregate between "None" and "Monthly"), the toolbar is rebuilt;
+// otherwise only values/chips are synced in place to preserve input focus.
 function controlsSignature(specs: ControlSpec[]): string {
   return specs
     .map((s) =>

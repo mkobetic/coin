@@ -1,3 +1,11 @@
+/**
+ * Nested treemap Balances chart (based on https://observablehq.com/@d3/nested-treemap).
+ *
+ * `prepareBalancesChartModel()` builds the stratified hierarchy and converted
+ * positive node values without touching the DOM; `renderBalancesChart()` lays
+ * out rectangles to the container width; `updateBalancesChartTheme()` repaints
+ * fills in place using `data-depth` without recomputing account balances.
+ */
 import { group } from "d3-array";
 import {
   type HierarchyNode,
@@ -59,6 +67,11 @@ export function formatTreemapLabelParts(
   return bits;
 }
 
+/**
+ * Builds a sequential blue scale tuned for text contrast in each theme:
+ * - Light theme stays in soft pastel blues (0.08–0.50) so dark labels remain legible.
+ * - Dark theme stays in deep blues (0.98–0.68) so light labels remain legible.
+ */
 export function treemapColorScale(maxDepth: number, theme: Theme) {
   const domainMax = Math.max(maxDepth, 1);
   return theme === "dark"
@@ -77,11 +90,15 @@ export function prepareBalancesChartModel(
     includeClosed: state.ShowClosedAccounts,
   });
 
+  // Truncate parentId at `account.parent` so the selected subaccount (even
+  // when nested deep in the journal) becomes the single root of the treemap.
   const root = stratify<AccountBalanceAndTotal>()
     .id(({ account: a }) => a.fullName)
     .parentId(({ account: a }) =>
       a.parent && a.parent != account.parent ? a.parent.fullName : undefined,
     )(balances)
+    // Treemap area requires non-negative numbers; invert negatively-denominated
+    // categories (Income/Liabilities) and clamp counter-sign balances to 0.
     .sum((a) =>
       Math.max(
         (negated ? -1 : 1) *
@@ -130,6 +147,8 @@ export function renderBalancesChart(
   }
   container.replaceChildren();
   const view = select(container);
+  // Fall back to 1200px when `clientWidth` is 0 (e.g. detached/headless DOM);
+  // otherwise adapt cleanly down to 360px on narrow viewports.
   const measured = container.clientWidth;
   const width = measured > 0 ? Math.max(measured, 360) : 1200;
   const height = Math.max(1600 - width * 0.67, 400);
@@ -222,6 +241,10 @@ export function renderBalancesChart(
     .attr("dy", 15);
 }
 
+/**
+ * Repaints treemap rectangle fills in place on light/dark theme toggle using
+ * the `data-depth` and `data-max-depth` attributes stamped during render.
+ */
 export function updateBalancesChartTheme(
   container: HTMLElement,
   theme: Theme,

@@ -1,3 +1,8 @@
+/**
+ * Maps top-level account categories (`Assets`, `Liabilities`, `Income`,
+ * `Expenses`, `Equity`, `Unbalanced`) to their configured views and exports
+ * `RegistryViewPolicy` as the single source of truth consumed by `state.ts`.
+ */
 import type { ControlSpec } from "./controls";
 import type { AppState, ViewActions, ViewPolicy } from "./state";
 import type { Theme } from "./theme";
@@ -21,6 +26,11 @@ export interface RegisteredView {
   onThemeChange?(container: HTMLElement, theme: Theme): void;
 }
 
+/**
+ * Binds category-specific options (such as `negated` or `aggregatedTotal`) to
+ * a strongly-typed `ViewDefinition<TModel>` and erases `TModel` behind a
+ * uniform `RegisteredView` interface without resorting to `any`.
+ */
 export function configureView<TModel>(
   view: ViewDefinition<TModel>,
   options: ViewCategoryOptions = {},

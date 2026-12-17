@@ -1,3 +1,13 @@
+/**
+ * Shared view contract (`ViewDefinition`) and reusable view-option control
+ * factories.
+ *
+ * Splitting each view into `controls()` (toolbar spec), `prepare()` (pure,
+ * DOM-free view-model computation tested in `node:test`), `render()` (thin D3
+ * DOM/SVG renderer), and optional `onThemeChange()` (cheap CSS/fill repaint)
+ * keeps accounting logic testable without a browser and avoids redundant
+ * recomputation on theme toggles.
+ */
 import type { Account } from "./account";
 import type { ControlSpec } from "./controls";
 import type { AppState, ViewActions } from "./state";

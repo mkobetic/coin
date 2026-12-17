@@ -1,3 +1,12 @@
+/**
+ * Pure centralized UI state store for the viewer.
+ *
+ * All UI mutations flow through action methods on `createStore()`, which
+ * enforce cross-field invariants (valid view for root, non-"None" aggregation
+ * for chart views, auto-closing the Details dialog on navigation) and emit a
+ * minimal set of invalidated `UIRegion`s so the shell only re-renders what
+ * actually changed. This module intentionally has no DOM or view imports.
+ */
 import type { Account } from "./account";
 import { type Aggregation, AggregationStyle, type PostingGroup } from "./utils";
 
@@ -40,6 +49,11 @@ export type ViewActions = {
   openDetails(group: PostingGroup, withSubaccounts?: boolean): void;
 };
 
+/**
+ * View metadata interface injected by the registry so `state.ts` can enforce
+ * view-availability and aggregation invariants without importing view modules
+ * (avoiding circular dependencies).
+ */
 export type ViewPolicy = {
   availableViews(rootName: string): string[];
   requiresAggregation(viewId: string): boolean;
@@ -99,6 +113,11 @@ export function defaultState(): AppState {
   };
 }
 
+/**
+ * Chooses a readable aggregation bucket size for a given date span so charts
+ * and aggregated tables neither overcrowd with weekly bars over multi-year
+ * spans nor collapse short windows into a single yearly bar.
+ */
 export function aggregationForTimeRange(
   startDate: Date,
   endDate: Date,
@@ -178,6 +197,8 @@ export function createStore(policy: ViewPolicy = DefaultViewPolicy) {
     }): ReadonlySet<UIRegion> {
       Object.assign(state, defaultState());
       state.SelectedAccount = params.account;
+      // Anchor the sidebar to the category root (not a leaf account) so deep
+      // links like `#account=Expenses:Food` still show sibling accounts.
       state.AccountListRoot = params.account.getRootAccount();
       state.StartDate = params.startDate;
       state.EndDate = params.endDate;
@@ -193,6 +214,11 @@ export function createStore(policy: ViewPolicy = DefaultViewPolicy) {
       return emit(["sidebar", "header", "viewControls", "viewBody", "details"]);
     },
 
+    /**
+     * Applies a full navigation snapshot (e.g. from URL `hashchange` / browser
+     * Back-Forward) in one atomic update so listeners render once instead of
+     * cascading through separate account/date/view transitions.
+     */
     applyNavigation(params: {
       account: Account;
       view?: string;
@@ -241,6 +267,9 @@ export function createStore(policy: ViewPolicy = DefaultViewPolicy) {
     ): ReadonlySet<UIRegion> {
       const prevRoot = state.AccountListRoot?.getRootAccount();
       const nextRoot = account.getRootAccount();
+      // Re-root the sidebar when explicitly requested (double-click), when
+      // climbing above the current list root via breadcrumbs, or when crossing
+      // into a different top-level account category.
       const shouldReroot =
         Boolean(options?.rerootSidebar) ||
         !state.AccountListRoot ||
@@ -280,6 +309,7 @@ export function createStore(policy: ViewPolicy = DefaultViewPolicy) {
       state.Details = null;
       updateAggregationForTimeRange(state);
       ensureAggregationInvariant();
+      // Include "sidebar" because whether an account is closed depends on EndDate.
       return emit(["sidebar", "header", "viewControls", "viewBody", "details"]);
     },
 

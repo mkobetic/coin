@@ -1,3 +1,10 @@
+/**
+ * Tabular Balances view: displays each account's own balance and rolled-up
+ * subtree total as of `state.EndDate`, filtered by `BalanceDepth`.
+ *
+ * Descendant rows are clickable (and keyboard-activatable) to drill down; the
+ * root row itself (`r.account === model.account`) is intentionally non-clickable.
+ */
 import type { Account } from "./account";
 import type { Amount } from "./commodity";
 import { createDataTable, onActivateKey, renderEmptyState } from "./controls";

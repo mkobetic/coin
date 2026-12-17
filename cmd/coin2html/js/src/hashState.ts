@@ -1,3 +1,10 @@
+/**
+ * Pure URL hash serialization for bookmarkable views and browser Back/Forward.
+ *
+ * Uses `location.hash` + `URLSearchParams` (rather than `history.pushState`
+ * path URLs) so navigation history works reliably when the single-file viewer
+ * is opened directly from a `file://` URL.
+ */
 import type { Account } from "./account";
 import type { AppState } from "./state";
 import { dateToString, parseDate } from "./utils";
@@ -20,6 +27,10 @@ export type HashDefaults = {
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Encodes navigation fields into a `#key=value` hash string, omitting any
+ * fields that match `defaults` so the initial landing URL stays clean.
+ */
 export function encodeHash(
   state: HashStateParams,
   defaults?: Partial<HashDefaults>,
@@ -47,6 +58,10 @@ export function encodeHash(
   return encoded ? `#${encoded}` : "";
 }
 
+/**
+ * Parses a URL hash fragment into partial navigation params, silently dropping
+ * malformed dates or unknown keys so stale/hand-edited bookmarks degrade safely.
+ */
 export function decodeHash(hash: string): HashStateParams {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash;
   if (!raw) return {};
@@ -88,6 +103,10 @@ export function stateToHash(
   );
 }
 
+/**
+ * Resolves raw hash params against the loaded journal, falling back to safe
+ * defaults for missing/unknown accounts and clamping inverted date ranges.
+ */
 export function resolveHashNavigation(
   hash: string,
   options: {

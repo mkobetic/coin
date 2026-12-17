@@ -17,6 +17,11 @@ import {
   trimToDateRange,
 } from "./utils";
 
+/**
+ * Explicit filter parameters for account tree queries so domain methods remain
+ * pure and independent of UI state. When `asOf` is omitted, closed dates are
+ * ignored and all non-excluded descendants are returned.
+ */
 export type AccountFilterOptions = {
   asOf?: Date;
   includeClosed?: boolean;

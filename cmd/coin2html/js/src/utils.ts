@@ -210,6 +210,10 @@ export function last<T>(list: T[]): T | undefined {
   return list[list.length - 1];
 }
 
+/**
+ * Case-insensitive substring filter for the sidebar account list, matching
+ * against both the relative name under `root` and the full account path.
+ */
 export function filterAccounts(
   accounts: Account[],
   root: Account,

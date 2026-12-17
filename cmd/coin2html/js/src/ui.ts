@@ -1,3 +1,12 @@
+/**
+ * Viewer entrypoint and top-level shell coordinator.
+ *
+ * Boots the journal from `#importedJournal`, creates the centralized `AppStore`,
+ * wires static shell event listeners once, and subscribes a region-driven
+ * renderer that updates only the invalidated parts of the DOM (sidebar, header,
+ * `#viewControls`, `#viewBody`, and `#details`), along with `ResizeObserver`
+ * chart reflow and `hashchange` Back/Forward navigation.
+ */
 import { select } from "d3-selection";
 import {
   type Account,
@@ -112,10 +121,15 @@ export async function initializeUI() {
   const maxDate = dateToString(new Date(MaxDate.getFullYear() + 1, 0, 1));
   const presets = buildDateRangePresets(MinDate, MaxDate);
 
+  // Track local sidebar filter and re-entrancy guards for two-way hash sync:
+  // writing `location.hash` fires an async `hashchange`, so `lastWrittenHash`
+  // lets the listener ignore our own writes while still handling Back/Forward.
   let accountFilter = "";
   let syncingFromHash = false;
   let lastWrittenHash: string | null = null;
 
+  // Lightweight active-item update used when selection changes without
+  // re-rooting or changing the visible sidebar account list.
   const syncSidebarActive = (state: Readonly<AppState>) => {
     select(AccountList)
       .selectAll<HTMLButtonElement, Account>("button.account-item")
@@ -230,6 +244,8 @@ export async function initializeUI() {
     select(AccountCommodity).text(` (${account.commodity})`);
   };
 
+  // Write via `location.hash` (not `history.pushState`) so history entries
+  // work when the self-contained HTML file is opened directly via `file://`.
   const syncHashFromState = (state: Readonly<AppState>) => {
     if (syncingFromHash || !globalThis.location) return;
     const nextHash = stateToHash(state, hashDefaults);
@@ -372,6 +388,8 @@ export async function initializeUI() {
   });
 
   // Re-render resizable SVG charts cleanly on container width changes.
+  // Debounce with `requestAnimationFrame` and ignore sub-4px jitter (e.g.
+  // scrollbar appearance) to avoid redundant redraws.
   const bodyEl = document.querySelector<HTMLElement>(ViewBody);
   if (bodyEl && typeof ResizeObserver !== "undefined") {
     let lastWidth = bodyEl.clientWidth;
@@ -435,6 +453,8 @@ export async function initializeUI() {
   return store;
 }
 
+// Guard auto-bootstrap so importing `ui.ts` in Node tests does not execute
+// until a test explicitly mounts `#importedJournal` and calls `initializeUI()`.
 if (
   typeof document !== "undefined" &&
   document.getElementById("importedJournal")

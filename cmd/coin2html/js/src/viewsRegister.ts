@@ -1,3 +1,14 @@
+/**
+ * Tabular Register view supporting four modes driven by `Aggregate` and
+ * `ShowSubAccounts`:
+ *   1. Full postings for a single account
+ *   2. Full postings across an account subtree (`SubAccount` replaces `Balance`)
+ *   3. Period-aggregated flows/balances for a single account
+ *   4. Period-aggregated flows/balances transposed across top-N subaccounts + Other
+ *
+ * `preparePostingTableModel()` and `renderPostingTable()` are also shared with
+ * `details.ts` to render the top-20 postings modal with the same column layout.
+ */
 import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account, Posting } from "./account";
@@ -155,6 +166,9 @@ export function renderPostingTable(
   const tbody = table.append("tbody");
   model.rows.forEach((row, i) => {
     const even = i % 2 == 0;
+    // When Show Notes is enabled, emit the note row immediately after its data
+    // row in a single pass, with Date spanning both rows (`rowspan=2`) and the
+    // note spanning the remaining columns (`columns.length - 1`).
     tbody
       .append("tr")
       .classed("even", even)
@@ -213,6 +227,11 @@ function prepareAggregatedModel(
   };
 }
 
+/**
+ * Transposes column-oriented `AccountPostingGroups` (one time-series per top
+ * subaccount + Other) into row-oriented date periods with a per-period Total
+ * column and optional running Cum.Total.
+ */
 function prepareAggregatedWithSubAccountsModel(
   groupKey: TimeInterval,
   account: Account,
