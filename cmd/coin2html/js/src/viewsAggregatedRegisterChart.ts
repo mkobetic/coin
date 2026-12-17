@@ -79,34 +79,38 @@ export function viewAggregatedRegisterChart(options?: {
     max = Math.max(max, offset);
   });
 
-  const rowHeight = 15,
-    margin = { top: 3 * rowHeight, right: 50, bottom: 50, left: 100 },
-    height = dates.length * rowHeight + margin.top + margin.bottom,
-    textOffset = (rowHeight * 3) / 4;
+  const rowHeight = 15;
+  const margin = { top: 3 * rowHeight, right: 50, bottom: 50, left: 100 };
+  const plotHeight = Math.max(dates.length, 1) * rowHeight;
+  const svgHeight = plotHeight + margin.top + margin.bottom;
+  const textOffset = (rowHeight * 3) / 4;
 
   const svg = select(containerSelector)
     .append("svg")
     .attr("id", "chart")
     .attr("width", "100%")
-    .attr("height", height + margin.top + margin.bottom);
+    .attr("height", svgHeight);
 
   const width =
     Math.max(Math.floor(svg.property("width")?.baseVal.value), 800) -
     margin.left -
     margin.right;
 
-  var chart = svg
+  const chart = svg
     .append("g")
     .attr("transform", `translate(${margin.left},${margin.top})`);
 
-  var x = scaleLinear([0, max], [0, width]).nice();
-  var y = scaleTime([State.StartDate, State.EndDate], [0, height]);
-  var z = scaleOrdinal([0, maxAccounts], schemeCategory10);
-  var xAxis = axisTop(x);
-  var yAxis = axisLeft(y).ticks(groupKey, "%Y/%m/%d");
+  const x = scaleLinear([0, max], [0, width]).nice();
+  const y = scaleTime([State.StartDate, State.EndDate], [0, plotHeight]);
+  const z = scaleOrdinal(
+    accountGroups.map((_, i) => i),
+    schemeCategory10,
+  );
+  const xAxis = axisTop(x);
+  const yAxis = axisLeft(y).ticks(groupKey, "%Y/%m/%d");
 
   // bar layers
-  var layer = chart
+  const layer = chart
     .selectAll(".layer")
     .data(accountGroups)
     .join("g")
@@ -143,14 +147,14 @@ export function viewAggregatedRegisterChart(options?: {
   chart.append("g").attr("class", "axis axis--x").call(xAxis);
   chart.append("g").attr("class", "axis axis--y").call(yAxis);
 
-  var legend = svg
+  const legend = svg
     .selectAll(".legend")
     .data(accountGroups.map((gs) => gs.account))
     .join("g")
     .attr("class", "legend")
     .attr("transform", `translate(${margin.left},0)`);
 
-  var w = labels.length > 0 ? x.range()[1] / labels.length : 0;
+  const w = labels.length > 0 ? x.range()[1] / labels.length : 0;
 
   legend
     .append("rect")

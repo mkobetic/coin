@@ -118,7 +118,7 @@ export function viewBalancesChart(options?: {
       return d.clipUid;
     })
     .append("use")
-    .attr("xlink:href", (d) => `#${d.nodeUid}`);
+    .attr("href", (d) => `#${d.nodeUid}`);
 
   node
     .append("text")

@@ -29,7 +29,7 @@ function defaultState() {
     // All these must be set after loading of data is finished, see initializeUI()
     SelectedAccount: undefined as unknown as Account, // currently viewed account
     AccountListRoot: undefined as unknown as Account, // account used to generate the account list
-    SelectedView: "Balance",
+    SelectedView: "Balances",
     StartDate: new Date(),
     EndDate: new Date(),
     ShowClosedAccounts: false,
@@ -102,6 +102,21 @@ export const Views = {
   },
 };
 
+export const DefaultViews: Record<string, () => void> = {
+  Balances: viewBalances,
+  Register: viewRegister,
+};
+
+export function viewsForRoot(rootName: string): Record<string, () => void> {
+  return Views[rootName as keyof typeof Views] ?? DefaultViews;
+}
+
+export function parsePositiveInt(value: string, fallback: number): number {
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(1, parsed);
+}
+
 // View components
 
 export function addIncludeSubAccountsInput(containerSelector: string) {
@@ -159,11 +174,17 @@ export function addSubAccountMaxInput(containerSelector: string) {
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.AggregatedSubAccountMax = parseInt(input.value, 10);
+      const value = parsePositiveInt(
+        input.value,
+        State.View.AggregatedSubAccountMax,
+      );
+      State.View.AggregatedSubAccountMax = value;
+      input.value = String(value);
       updateView();
     })
     .attr("id", "subAccountMax")
     .attr("type", "number")
+    .attr("min", 1)
     .property("value", State.View.AggregatedSubAccountMax);
 }
 
@@ -174,11 +195,14 @@ export function addBalanceDepthInput(containerSelector: string) {
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.BalanceDepth = parseInt(input.value, 10);
+      const value = parsePositiveInt(input.value, State.View.BalanceDepth);
+      State.View.BalanceDepth = value;
+      input.value = String(value);
       updateView();
     })
     .attr("id", "balanceDepth")
     .attr("type", "number")
+    .attr("min", 1)
     .property("value", State.View.BalanceDepth);
 }
 
@@ -205,7 +229,6 @@ export function addAggregateInput(
   if (!opts.includeNone && State.View.Aggregate == "None") {
     State.View.Aggregate = data[0] as keyof typeof Aggregation;
     updateAggregationForTimeRange();
-    console.log("Aggregate = ", State.View.Aggregate);
   }
   aggregate
     .selectAll("option")
@@ -246,8 +269,8 @@ export function addExcludedSubAccountsSpan(
     .data(State.View.ExcludeSubAccounts)
     .join("span")
     .on("click", (_, d) => {
-      var i = State.View.ExcludeSubAccounts.indexOf(d);
-      State.View.ExcludeSubAccounts.splice(i, 1);
+      const i = State.View.ExcludeSubAccounts.indexOf(d);
+      if (i >= 0) State.View.ExcludeSubAccounts.splice(i, 1);
       updateView();
     })
     .text((v) => ` ${account.relativeName(v)}`);
@@ -258,7 +281,7 @@ export function addExcludedSubAccountsSpan(
 export const RootAccountSelect = "#sidebar select#root";
 export const AccountList = "#sidebar ul#accounts";
 
-export const ViewSelect = "#main #controls select#view";
+export const ViewSelect = "#main #controls select#viewSelect";
 export const DateRangeSelect = "#main #controls select#dateRange";
 export const DatePrevButton = "#main #controls button#datePrev";
 export const DateNextButton = "#main #controls button#dateNext";
@@ -267,8 +290,8 @@ export const EndDateInput = "#main #controls input#end";
 export const ShowClosedAccounts = "#main #controls input#closedAccounts";
 export const AccountName = "#main output#account span#name";
 export const AccountCommodity = "#main output#account span#commodity";
-export const MainView = "#main section#view";
-export const Details = "div#details";
+export const MainView = "#main section#viewContent";
+export const Details = "dialog#details";
 
 export function emptyElement(selector: string) {
   (select(selector).node() as Element).replaceChildren();
@@ -278,8 +301,9 @@ export function emptyElement(selector: string) {
 
 export function updateView() {
   const account = State.SelectedAccount.getRootAccount();
-  const selectedViews = Views[account.name as keyof typeof Views];
-  const view = selectedViews[State.SelectedView as keyof typeof selectedViews];
+  const selectedViews = viewsForRoot(account.name);
+  const view =
+    selectedViews[State.SelectedView] ?? Object.values(selectedViews)[0];
   view();
 }
 
@@ -318,7 +342,7 @@ export function updateAccount() {
 export function addViewSelect() {
   emptyElement(ViewSelect);
   const account = State.SelectedAccount.getRootAccount();
-  const selectedViews = Object.keys(Views[account.name as keyof typeof Views]);
+  const selectedViews = Object.keys(viewsForRoot(account.name));
   if (!selectedViews.includes(State.SelectedView))
     State.SelectedView = selectedViews[0];
   select(ViewSelect)
@@ -360,11 +384,28 @@ export function updateAccounts() {
 
 export function showDetails(g: PostingGroup, withSubaccounts = false) {
   emptyElement(Details);
-  const details = select(Details);
+  const details = select<HTMLDialogElement, unknown>(Details);
+  const dialog = details.node();
+  const close = () => {
+    if (dialog?.open) dialog.close();
+  };
   details
-    .insert("a")
-    .text("X")
-    .on("click", () => details.attr("hidden", true));
+    .insert("button")
+    .attr("type", "button")
+    .attr("class", "details-close")
+    .attr("aria-label", "Close details")
+    .text("× Close")
+    .on("click", close);
+  details.on("click", (e: MouseEvent) => {
+    if (!dialog || e.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const inDialog =
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom;
+    if (!inDialog) close();
+  });
   const account = State.SelectedAccount;
   const data = topN(g.postings, 20, account.commodity);
   const options = {
@@ -375,7 +416,9 @@ export function showDetails(g: PostingGroup, withSubaccounts = false) {
     renderPostingsWithSubAccounts(account, data, Details, options);
   else renderPostings(account, data, Details, options);
 
-  details.attr("hidden", null);
+  if (dialog && !dialog.open) {
+    dialog.showModal();
+  }
 }
 export function addTableWithHeader(
   containerSelector: string,
@@ -383,7 +426,7 @@ export function addTableWithHeader(
 ) {
   const table = select(containerSelector)
     .append("table")
-    .attr("id", "register");
+    .classed("data-table", true);
   table
     .append("thead")
     .append("tr")

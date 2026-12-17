@@ -57,10 +57,6 @@ a:visited {
   color: var(--link-visited);
 }
 
-div#details > a {
-  cursor: pointer;
-}
-
 #main h1 a {
   color: inherit;
   cursor: pointer;
@@ -160,32 +156,45 @@ button:hover:not(:disabled) {
   margin: 0.3em;
 }
 
-/* Fixed details div hidden by default */
-div#details {
-  position: fixed;
-  left: 20%;
-  top: 20%;
-  max-height: 70vh;
+/* Details dialog */
+dialog#details {
+  max-width: 90vw;
+  max-height: 80vh;
   overflow-y: auto;
   background-color: var(--details-bg);
+  color: var(--fg);
   border: 2px solid var(--details-border);
+  border-radius: 4px;
   padding: 10px;
 }
 
-/* VIEW REGISTER */
-table#register {
+dialog#details::backdrop {
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.error-banner {
+  margin: 1em;
+  padding: 0.75em 1em;
+  border: 1px solid #cf222e;
+  border-radius: 4px;
+  background-color: var(--details-bg);
+  color: var(--fg);
+}
+
+/* DATA TABLES */
+table.data-table {
   width: 100%;
 }
-table#register thead {
+table.data-table thead {
   background-color: var(--table-header-bg);
   color: var(--table-header-fg);
 }
 /* make table row background alternate */
-table#register tr.even {
+table.data-table tr.even {
   background-color: var(--table-row-even-bg);
 }
 /* highlight row on hover */
-table#register tbody tr:hover {
+table.data-table tbody tr:hover {
   background-color: var(--table-row-hover-bg);
 }
 /* amounts are right-aligned */

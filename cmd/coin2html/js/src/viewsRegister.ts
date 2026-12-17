@@ -155,7 +155,7 @@ function viewRegisterAggregatedWithSubAccounts(
   });
   const table = select(containerSelector)
     .append("table")
-    .attr("id", "register");
+    .classed("data-table", true);
   const header = table.append("thead").append("tr");
   const maxLabelLength = Math.round(150 / State.View.AggregatedSubAccountMax);
   header

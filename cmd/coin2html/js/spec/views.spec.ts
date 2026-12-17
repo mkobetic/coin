@@ -4,10 +4,13 @@ import { parseDate } from "../src/utils";
 import {
   type Aggregation,
   AggregationStyle,
+  DefaultViews,
+  parsePositiveInt,
   resetState,
   State,
   updateAggregationForTimeRange,
   Views,
+  viewsForRoot,
 } from "../src/views";
 
 describe("views pure state logic", () => {
@@ -27,6 +30,7 @@ describe("views pure state logic", () => {
 
     resetState();
 
+    assert.equal(State.SelectedView, "Balances");
     assert.equal(State.ShowClosedAccounts, false);
     assert.equal(State.View.ShowSubAccounts, false);
     assert.deepEqual(State.View.ExcludeSubAccounts, []);
@@ -84,5 +88,24 @@ describe("views pure state logic", () => {
     for (const root of ["Equity", "Unbalanced"] as const) {
       assert.deepEqual(Object.keys(Views[root]), ["Balances", "Register"]);
     }
+  });
+
+  it("viewsForRoot returns category views and falls back for unknown roots", () => {
+    assert.equal(viewsForRoot("Assets"), Views.Assets);
+    assert.equal(viewsForRoot("Expenses"), Views.Expenses);
+    assert.equal(viewsForRoot("CustomRoot"), DefaultViews);
+    assert.deepEqual(Object.keys(viewsForRoot("CustomRoot")), [
+      "Balances",
+      "Register",
+    ]);
+  });
+
+  it("parsePositiveInt clamps non-positive values and keeps fallback on NaN", () => {
+    assert.equal(parsePositiveInt("5", 3), 5);
+    assert.equal(parsePositiveInt("1", 3), 1);
+    assert.equal(parsePositiveInt("0", 3), 1);
+    assert.equal(parsePositiveInt("-4", 3), 1);
+    assert.equal(parsePositiveInt("", 3), 3);
+    assert.equal(parsePositiveInt("abc", 5), 5);
   });
 });

@@ -22,6 +22,7 @@ import {
   DatePrevButton,
   DateRangeSelect,
   EndDateInput,
+  MainView,
   RootAccountSelect,
   ShowClosedAccounts,
   StartDateInput,
@@ -29,24 +30,44 @@ import {
   updateAccounts,
   updateAggregationForTimeRange,
   updateView,
-  Views,
+  viewsForRoot,
 } from "./views";
 
-async function getImportedData(id: string): Promise<string> {
+export async function getImportedData(id: string): Promise<string> {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing imported data element #${id}`);
   return decodeImportedData(el.textContent ?? "", el.dataset.encoding);
 }
 
-async function initializeUI() {
+function showStartupError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  const target =
+    document.querySelector(MainView) ??
+    document.body ??
+    document.documentElement;
+  if (!target) return;
+  const banner = document.createElement("div");
+  banner.className = "error-banner";
+  banner.setAttribute("role", "alert");
+  banner.textContent = `Failed to load journal: ${message}`;
+  target.replaceChildren(banner);
+}
+
+export async function initializeUI() {
   initTheme(() => {
     if (State.SelectedAccount) updateView();
   });
 
   // Need to load before initializing the UI state.
   loadJournal(await getImportedData("importedJournal"));
-  State.SelectedAccount = Accounts.Assets ?? Roots[0];
-  State.SelectedView = Object.keys(Views.Assets)[0];
+  const initialAccount = Accounts.Assets ?? Roots[0];
+  if (!initialAccount) {
+    throw new Error("Journal contains no accounts");
+  }
+  State.SelectedAccount = initialAccount;
+  State.SelectedView = Object.keys(
+    viewsForRoot(initialAccount.getRootAccount().name),
+  )[0];
   State.StartDate = MinDate;
   State.EndDate = MaxDate;
   State.ShowClosedAccounts = false;
@@ -187,4 +208,12 @@ async function initializeUI() {
   updateAccounts();
 }
 
-initializeUI();
+if (
+  typeof document !== "undefined" &&
+  document.getElementById("importedJournal")
+) {
+  initializeUI().catch((err) => {
+    console.error("Failed to initialize viewer:", err);
+    showStartupError(err);
+  });
+}
