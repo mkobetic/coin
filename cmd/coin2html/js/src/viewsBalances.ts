@@ -18,7 +18,9 @@ export function viewBalances(options?: {
   addBalanceDepthInput(containerSelector);
   const labels = ["Balance", "Total", "Account"];
   const table = addTableWithHeader(containerSelector, labels);
-  let balances = account.withAllChildBalances(State.EndDate);
+  let balances = account.withAllChildBalances(State.EndDate, {
+    includeClosed: State.ShowClosedAccounts,
+  });
   balances = balances.filter(
     (b) => b.account.depthFrom(account) <= State.View.BalanceDepth,
   );

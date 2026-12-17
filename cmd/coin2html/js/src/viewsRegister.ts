@@ -88,7 +88,10 @@ function viewRegisterAggregated(
     groupKey,
     (p) => p.transaction.posted,
     account.commodity,
+    State.StartDate,
+    State.EndDate,
   );
+  const style = State.View.AggregationStyle;
   table
     .append("tbody")
     .selectAll("tr")
@@ -99,7 +102,7 @@ function viewRegisterAggregated(
     .data((g) => {
       const row: [PostingGroup, (g: PostingGroup) => string, string][] = [
         [g, (g) => dateToString(g.date), "date"],
-        [g, (g) => balanceOrSum(g).toString(), "amount"],
+        [g, (g) => balanceOrSum(g, style).toString(), "amount"],
       ];
       if (options.aggregatedTotal)
         row.push([g, (g) => g.total.toString(), "amount"]);
@@ -126,7 +129,9 @@ function viewRegisterAggregatedWithSubAccounts(
     account,
     groupKey,
     State.View.AggregatedSubAccountMax,
-    options,
+    State.StartDate,
+    State.EndDate,
+    { ...options, includeClosed: State.ShowClosedAccounts },
   );
   // convert the vertical groups into horizontal row data
   const total = new Amount(0, account.commodity);
@@ -173,6 +178,7 @@ function viewRegisterAggregatedWithSubAccounts(
   header.insert("th", ":first-child").text("Date");
   header.append("th").text("Total");
   if (options.aggregatedTotal) header.append("th").text("Cum.Total");
+  const style = State.View.AggregationStyle;
   table
     .append("tbody")
     .selectAll("tr")
@@ -183,7 +189,7 @@ function viewRegisterAggregatedWithSubAccounts(
     .data((row) => {
       const total = row[row.length - 1];
       const columns: [PostingGroup, (g: PostingGroup) => string, string][] =
-        row.map((g) => [g, (g) => balanceOrSum(g).toString(), "amount"]);
+        row.map((g) => [g, (g) => balanceOrSum(g, style).toString(), "amount"]);
       // prepend date
       columns.unshift([row[0], (g) => dateToString(g.date), "date"]);
       // append cumulative total
@@ -244,46 +250,40 @@ export function renderPostings(
   const table = addTableWithHeader(containerSelector, labels);
   const total = new Amount(0, account.commodity);
 
-  const rows = table.append("tbody").selectAll("tr").data(data).enter();
-  rows
-    .append("tr")
-    .classed("even", (_, i) => i % 2 == 0)
-    .selectAll("td")
-    .data((p, i) => {
-      p.index = i;
-      total.addIn(p.quantity, p.transaction.posted);
-      const values = [
-        [dateToString(p.transaction.posted), "date"],
-        [p.transaction.description, "text"],
-        [p.transaction.other(p).account, "account"],
-        [p.quantity, "amount"],
-        [p.balance, "amount"],
-        [Amount.clone(total), "amount"],
-      ];
-      if (options.showLocation)
-        values.push([p.transaction.location ?? "", "text"]);
-      return values;
-    })
-    .join("td")
-    .classed("amount", ([, c]) => c == "amount")
-    .attr("rowspan", (_, i) => (i == 0 && options.showNotes ? 2 : null))
-    .text(([v]) => v.toString());
-  if (options.showNotes) {
-    rows
+  const tbody = table.append("tbody");
+  data.forEach((p, i) => {
+    total.addIn(p.quantity, p.transaction.posted);
+    const values = [
+      [dateToString(p.transaction.posted), "date"],
+      [p.transaction.description, "text"],
+      [p.transaction.other(p).account, "account"],
+      [p.quantity, "amount"],
+      [p.balance, "amount"],
+      [Amount.clone(total), "amount"],
+    ];
+    if (options.showLocation)
+      values.push([p.transaction.location ?? "", "text"]);
+    const even = i % 2 == 0;
+    tbody
       .append("tr")
-      .classed("even", (_, i) => i % 2 == 0)
+      .classed("even", even)
       .selectAll("td")
-      .data((p) => [p.transaction.notes])
+      .data(values)
       .join("td")
-      .attr("colspan", options.showLocation ? 6 : 5)
-      .text((notes) => (notes ? notes.join("; ") : ""));
-    // need to resort the rows so that the note rows are next to the data rows
-    // the index is set on the Postings with the data rows above
-    table
-      .select("tbody")
-      .selectAll<HTMLTableRowElement, Posting>("tr")
-      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-  }
+      .classed("amount", ([, c]) => c == "amount")
+      .attr("rowspan", (_, colIdx) =>
+        colIdx == 0 && options.showNotes ? 2 : null,
+      )
+      .text(([v]) => v.toString());
+    if (options.showNotes) {
+      tbody
+        .append("tr")
+        .classed("even", even)
+        .append("td")
+        .attr("colspan", labels.length - 1)
+        .text(p.transaction.notes ? p.transaction.notes.join("; ") : "");
+    }
+  });
 }
 
 function viewRegisterFullWithSubAccounts(
@@ -294,11 +294,10 @@ function viewRegisterFullWithSubAccounts(
     exclude: Account[];
   },
 ) {
-  const data = account.withAllChildPostings(
-    State.StartDate,
-    State.EndDate,
-    options.exclude,
-  );
+  const data = account.withAllChildPostings(State.StartDate, State.EndDate, {
+    exclude: options.exclude,
+    includeClosed: State.ShowClosedAccounts,
+  });
   renderPostingsWithSubAccounts(account, data, containerSelector, {
     ...options,
     showLocation: State.View.ShowLocation,
@@ -332,44 +331,38 @@ export function renderPostingsWithSubAccounts(
   if (options.showLocation) labels.push("Location");
   const table = addTableWithHeader(containerSelector, labels);
   const total = new Amount(0, account.commodity);
-  const rows = table.append("tbody").selectAll("tr").data(data).enter();
-  rows
-    .append("tr")
-    .classed("even", (_, i) => i % 2 == 0)
-    .selectAll("td")
-    .data((p, i) => {
-      p.index = i;
-      total.addIn(p.quantity, p.transaction.posted);
-      const values = [
-        [dateToString(p.transaction.posted), "date"],
-        [p.transaction.description, "text"],
-        [shortenAccountName(account.relativeName(p.account), 30), "account"],
-        [p.transaction.other(p).account, "account"],
-        [p.quantity, "amount"],
-        [Amount.clone(total), "amount"],
-      ];
-      if (options.showLocation)
-        values.push([p.transaction.location ?? "", "text"]);
-      return values;
-    })
-    .join("td")
-    .classed("amount", ([, c]) => c == "amount")
-    .attr("rowspan", (_, i) => (i == 0 && options.showNotes ? 2 : null))
-    .text(([v]) => v.toString());
-  if (options.showNotes) {
-    rows
+  const tbody = table.append("tbody");
+  data.forEach((p, i) => {
+    total.addIn(p.quantity, p.transaction.posted);
+    const values = [
+      [dateToString(p.transaction.posted), "date"],
+      [p.transaction.description, "text"],
+      [shortenAccountName(account.relativeName(p.account), 30), "account"],
+      [p.transaction.other(p).account, "account"],
+      [p.quantity, "amount"],
+      [Amount.clone(total), "amount"],
+    ];
+    if (options.showLocation)
+      values.push([p.transaction.location ?? "", "text"]);
+    const even = i % 2 == 0;
+    tbody
       .append("tr")
-      .classed("even", (_, i) => i % 2 == 0)
+      .classed("even", even)
       .selectAll("td")
-      .data((p) => [p.transaction.notes])
+      .data(values)
       .join("td")
-      .attr("colspan", options.showLocation ? 6 : 5)
-      .text((notes) => (notes ? notes.join("; ") : ""));
-    // need to resort the rows so that the note rows are next to the data rows
-    // the index is set on the Postings with the data rows above
-    table
-      .select("tbody")
-      .selectAll<HTMLTableRowElement, Posting>("tr")
-      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-  }
+      .classed("amount", ([, c]) => c == "amount")
+      .attr("rowspan", (_, colIdx) =>
+        colIdx == 0 && options.showNotes ? 2 : null,
+      )
+      .text(([v]) => v.toString());
+    if (options.showNotes) {
+      tbody
+        .append("tr")
+        .classed("even", even)
+        .append("td")
+        .attr("colspan", labels.length - 1)
+        .text(p.transaction.notes ? p.transaction.notes.join("; ") : "");
+    }
+  });
 }

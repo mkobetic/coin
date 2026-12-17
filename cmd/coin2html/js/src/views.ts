@@ -1,7 +1,12 @@
 import { select } from "d3-selection";
-import { timeMonth, timeWeek, timeYear } from "d3-time";
 import type { Account } from "./account";
-import { type PostingGroup, shortenAccountName, topN } from "./utils";
+import {
+  Aggregation,
+  AggregationStyle,
+  type PostingGroup,
+  shortenAccountName,
+  topN,
+} from "./utils";
 import { viewAggregatedRegisterChart } from "./viewsAggregatedRegisterChart";
 import { viewBalances } from "./viewsBalances";
 import { viewBalancesChart } from "./viewsBalancesChart";
@@ -11,18 +16,7 @@ import {
   viewRegister,
 } from "./viewsRegister";
 
-export const Aggregation = {
-  None: null,
-  Weekly: timeWeek,
-  Monthly: timeMonth,
-  Quarterly: timeMonth.every(3),
-  Yearly: timeYear,
-};
-
-export enum AggregationStyle {
-  Flows = "Flows", // sum of flows for the period
-  Balances = "Balances", // balance at the end of the period
-}
+export { Aggregation, AggregationStyle };
 
 function defaultState() {
   return {
@@ -363,7 +357,12 @@ export function addAccountList() {
   State.AccountListRoot = State.SelectedAccount;
   select(AccountList)
     .selectAll("li")
-    .data(State.AccountListRoot.allChildren())
+    .data(
+      State.AccountListRoot.allChildren({
+        asOf: State.EndDate,
+        includeClosed: State.ShowClosedAccounts,
+      }),
+    )
     .join("li")
     .text((d) => shortenAccountName(State.SelectedAccount.relativeName(d), 40))
     .on("click", (e: Event) => {

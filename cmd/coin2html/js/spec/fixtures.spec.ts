@@ -6,11 +6,11 @@ import { type Account, Accounts } from "../src/account";
 import { Amount, Commodity } from "../src/commodity";
 import {
   type AccountPostingGroups,
+  Aggregation,
   groupByWithSubAccounts,
   parseDate,
   topN,
 } from "../src/utils";
-import { Aggregation, State } from "../src/views";
 import { FIXTURES_DIR, loadFixture } from "./setup";
 
 type Stanza = {
@@ -121,10 +121,8 @@ function runCommand(cmdLine: string): string {
       }
       const [dateStr, acctName] = args;
       const date = parseDate(dateStr);
-      State.ShowClosedAccounts = showClosed;
-      State.EndDate = date;
       const rows = mustAccount(acctName)
-        .withAllChildBalances(date, exclude)
+        .withAllChildBalances(date, { exclude, includeClosed: showClosed })
         .map((r) => [
           r.account.fullName,
           r.balance.toString(),
@@ -142,10 +140,12 @@ function runCommand(cmdLine: string): string {
         else throw new Error(`Unknown children flag: ${flag}`);
       }
       const [endStr, acctName] = args;
-      State.ShowClosedAccounts = showClosed;
-      State.EndDate = parseDate(endStr);
       return mustAccount(acctName)
-        .allChildren(exclude)
+        .allChildren({
+          asOf: parseDate(endStr),
+          includeClosed: showClosed,
+          exclude,
+        })
         .map((a) => a.fullName)
         .join("\n");
     }
@@ -157,13 +157,10 @@ function runCommand(cmdLine: string): string {
         else throw new Error(`Unknown postings flag: ${flag}`);
       }
       const [fromStr, toStr, acctName] = args;
-      State.ShowClosedAccounts = false;
       const from = parseDate(fromStr);
       const to = parseDate(toStr);
-      State.StartDate = from;
-      State.EndDate = to;
       const rows = mustAccount(acctName)
-        .withAllChildPostings(from, to, exclude)
+        .withAllChildPostings(from, to, { exclude })
         .map((p) => [
           formatDate(p.transaction.posted),
           p.account.fullName,
@@ -178,9 +175,6 @@ function runCommand(cmdLine: string): string {
       const interval = parsePeriod(periodStr);
       const from = parseDate(fromStr);
       const to = parseDate(toStr);
-      State.ShowClosedAccounts = false;
-      State.StartDate = from;
-      State.EndDate = to;
       const accountGroups = mustAccount(acctName).withAllChildPostingGroups(
         from,
         to,
@@ -204,13 +198,12 @@ function runCommand(cmdLine: string): string {
       const interval = parsePeriod(periodStr);
       const from = parseDate(fromStr);
       const to = parseDate(toStr);
-      State.ShowClosedAccounts = false;
-      State.StartDate = from;
-      State.EndDate = to;
       const accountGroups = groupByWithSubAccounts(
         mustAccount(acctName),
         interval,
         maxAccounts,
+        from,
+        to,
         { negated, exclude },
       );
       return formatAccountGroups(accountGroups);
@@ -219,9 +212,6 @@ function runCommand(cmdLine: string): string {
       const [nStr, commodityId, fromStr, toStr, acctName] = args;
       const from = parseDate(fromStr);
       const to = parseDate(toStr);
-      State.ShowClosedAccounts = false;
-      State.StartDate = from;
-      State.EndDate = to;
       const rows = topN(
         mustAccount(acctName).withAllChildPostings(from, to),
         Number.parseInt(nStr, 10),

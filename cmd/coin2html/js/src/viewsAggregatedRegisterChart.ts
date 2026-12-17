@@ -23,6 +23,18 @@ import {
   updateView,
 } from "./views";
 
+type StackedBarSegment = {
+  group: PostingGroup;
+  account?: Account;
+  offset: number;
+  width: number;
+};
+
+type StackedBarSeries = {
+  account?: Account;
+  segments: StackedBarSegment[];
+};
+
 export function viewAggregatedRegisterChart(options?: {
   negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
   exclude?: Account[];
@@ -47,7 +59,9 @@ export function viewAggregatedRegisterChart(options?: {
     account,
     groupKey,
     maxAccounts,
-    opts,
+    State.StartDate,
+    State.EndDate,
+    { ...opts, includeClosed: State.ShowClosedAccounts },
   );
   const maxLabelLength = Math.round(180 / State.View.AggregatedSubAccountMax);
   const labelFromAccount = (a: Account | undefined) =>
@@ -67,14 +81,22 @@ export function viewAggregatedRegisterChart(options?: {
     if (opts.negated) width = -width;
     return Math.max(width, 0);
   };
+  const series: StackedBarSeries[] = accountGroups.map((gs) => ({
+    account: gs.account,
+    segments: [],
+  }));
   dates.forEach((_, i) => {
     let offset = 0;
-    accountGroups.forEach((gs) => {
+    accountGroups.forEach((gs, seriesIdx) => {
       const group = gs.groups[i];
-      group.offset = offset;
-      group.width = widthFromGroup(group);
-      group.account = gs.account;
-      offset += group.width;
+      const width = widthFromGroup(group);
+      series[seriesIdx].segments.push({
+        group,
+        account: gs.account,
+        offset,
+        width,
+      });
+      offset += width;
     });
     max = Math.max(max, offset);
   });
@@ -112,7 +134,7 @@ export function viewAggregatedRegisterChart(options?: {
   // bar layers
   const layer = chart
     .selectAll(".layer")
-    .data(accountGroups)
+    .data(series)
     .join("g")
     .attr("class", "layer")
     .style("fill", (_, i) => z(i));
@@ -120,28 +142,30 @@ export function viewAggregatedRegisterChart(options?: {
   // bars
   layer
     .selectAll("rect")
-    .data((d) => d.groups)
+    .data((d) => d.segments)
     .join("rect")
-    .attr("y", (d) => y(d.date))
-    .attr("x", (d) => x(d.offset ?? 0))
-    .attr("width", (d) => x(d.width ?? 0))
+    .attr("y", (d) => y(d.group.date))
+    .attr("x", (d) => x(d.offset))
+    .attr("width", (d) => x(d.width))
     .attr("height", rowHeight - 1)
-    .on("click", (_, d) => showDetails(d, !d.account))
+    .on("click", (_, d) => showDetails(d.group, !d.account))
     .append("title")
-    .text((d) => `${d.account?.fullName ?? "Other"} ${amountFromGroup(d)}`);
+    .text(
+      (d) => `${d.account?.fullName ?? "Other"} ${amountFromGroup(d.group)}`,
+    );
 
   // bar text
   layer
     .selectAll("text")
-    .data((d) => d.groups)
+    .data((d) => d.segments)
     .join("text")
     .text((d) => {
-      const v = d.width ?? 0;
+      const v = d.width;
       const w = (Math.log10(v) + 1) * 8;
       return v > 0 && x(v) > w ? v : "";
     })
-    .attr("x", (d) => x((d.offset ?? 0) + (d.width ?? 0)) - 4)
-    .attr("y", (d) => y(d.date) + textOffset);
+    .attr("x", (d) => x(d.offset + d.width) - 4)
+    .attr("y", (d) => y(d.group.date) + textOffset);
 
   // axis
   chart.append("g").attr("class", "axis axis--x").call(xAxis);

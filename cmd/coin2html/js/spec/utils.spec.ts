@@ -2,9 +2,17 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
 import { timeMonth } from "d3-time";
-import { Account, Accounts, Posting, Transaction } from "../src/account";
+import {
+  Account,
+  Accounts,
+  MaxDate,
+  MinDate,
+  Posting,
+  Transaction,
+} from "../src/account";
 import { Amount, commodity } from "../src/commodity";
 import {
+  AggregationStyle,
   balanceOrSum,
   dateToString,
   decodeImportedData,
@@ -16,7 +24,6 @@ import {
   topN,
   trimToDateRange,
 } from "../src/utils";
-import { AggregationStyle, resetState, State } from "../src/views";
 import { loadFixture, setupCommodities } from "./setup";
 
 setupCommodities();
@@ -123,7 +130,6 @@ describe("trimToDateRange", () => {
 describe("balanceOrSum and last", () => {
   beforeEach(() => {
     setupCommodities();
-    resetState();
   });
 
   it("selects sum for Flows and balance for Balances", () => {
@@ -134,10 +140,14 @@ describe("balanceOrSum and last", () => {
       total: Amount.parse("200.00 CAD"),
       balance: Amount.parse("500.00 CAD"),
     };
-    State.View.AggregationStyle = AggregationStyle.Flows;
-    assert.equal(balanceOrSum(group).toString(), "100.00 CAD");
-    State.View.AggregationStyle = AggregationStyle.Balances;
-    assert.equal(balanceOrSum(group).toString(), "500.00 CAD");
+    assert.equal(
+      balanceOrSum(group, AggregationStyle.Flows).toString(),
+      "100.00 CAD",
+    );
+    assert.equal(
+      balanceOrSum(group, AggregationStyle.Balances).toString(),
+      "500.00 CAD",
+    );
   });
 
   it("returns undefined for empty array and last element otherwise", () => {
@@ -198,7 +208,13 @@ describe("groupByWithSubAccounts edge cases", () => {
 
   it("returns empty list when no subaccounts have postings", () => {
     assert.deepEqual(
-      groupByWithSubAccounts(Accounts["Assets:Archive"], timeMonth, 5),
+      groupByWithSubAccounts(
+        Accounts["Assets:Archive"],
+        timeMonth,
+        5,
+        MinDate,
+        MaxDate,
+      ),
       [],
     );
   });

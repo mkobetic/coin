@@ -36,7 +36,11 @@ export function viewBalancesChart(options?: {
       account.parent && account.parent != State.SelectedAccount.parent
         ? account.parent.fullName
         : undefined,
-    )(account.withAllChildBalances(date));
+    )(
+    account.withAllChildBalances(date, {
+      includeClosed: State.ShowClosedAccounts,
+    }),
+  );
   // compute the individual node.value that drives the treemap layout
   root = root.sum((a) =>
     Math.max(

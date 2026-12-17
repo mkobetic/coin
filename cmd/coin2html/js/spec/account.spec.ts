@@ -13,7 +13,6 @@ import {
 } from "../src/account";
 import { Amount } from "../src/commodity";
 import { parseDate } from "../src/utils";
-import { State } from "../src/views";
 import { loadFixture } from "./setup";
 
 // Template spec demonstrating how to seed regular TypeScript tests from a .coin -> .json fixture.
@@ -58,20 +57,61 @@ describe("account model (from accounts.coin fixture)", () => {
     assert.equal(old.isClosed(parseDate("2020/02/01")), true);
     assert.equal(old.isClosed(parseDate("2020/03/01")), true);
 
-    State.ShowClosedAccounts = false;
-    State.EndDate = parseDate("2020/01/15");
+    assert.deepEqual(
+      archive
+        .allChildren({ asOf: parseDate("2020/01/15") })
+        .map((a) => a.fullName),
+      ["Assets:Archive:Old"],
+    );
+
+    assert.deepEqual(
+      archive.allChildren({ asOf: parseDate("2020/02/01") }),
+      [],
+    );
+
+    assert.deepEqual(
+      archive
+        .allChildren({ asOf: parseDate("2020/02/01"), includeClosed: true })
+        .map((a) => a.fullName),
+      ["Assets:Archive:Old"],
+    );
+
+    // Omitting asOf includes all children regardless of closed date
     assert.deepEqual(
       archive.allChildren().map((a) => a.fullName),
       ["Assets:Archive:Old"],
     );
+  });
 
-    State.EndDate = parseDate("2020/02/01");
-    assert.deepEqual(archive.allChildren(), []);
+  it("filters closed accounts by explicit `to` date in withAllChildPostings", () => {
+    const archive = Accounts["Assets:Archive"];
+    const old = Accounts["Assets:Archive:Old"];
+    const tx = new Transaction(parseDate("2020/01/20"), "Before close");
+    new Posting(tx, old, Amount.parse("50.00 CAD"), Amount.parse("50.00 CAD"));
 
-    State.ShowClosedAccounts = true;
-    assert.deepEqual(
-      archive.allChildren().map((a) => a.fullName),
-      ["Assets:Archive:Old"],
+    // Closed on 2020/02/01: visible when querying up to 2020/01/31
+    assert.equal(
+      archive.withAllChildPostings(
+        parseDate("2020/01/01"),
+        parseDate("2020/01/31"),
+      ).length,
+      1,
+    );
+    // Excluded when querying up to 2020/02/01 unless includeClosed is true
+    assert.equal(
+      archive.withAllChildPostings(
+        parseDate("2020/01/01"),
+        parseDate("2020/02/01"),
+      ).length,
+      0,
+    );
+    assert.equal(
+      archive.withAllChildPostings(
+        parseDate("2020/01/01"),
+        parseDate("2020/02/01"),
+        { includeClosed: true },
+      ).length,
+      1,
     );
   });
 

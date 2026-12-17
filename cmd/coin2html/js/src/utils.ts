@@ -1,7 +1,19 @@
-import type { TimeInterval } from "d3-time";
+import { type TimeInterval, timeMonth, timeWeek, timeYear } from "d3-time";
 import type { Account, Posting } from "./account";
 import { Amount, type Commodity } from "./commodity";
-import { AggregationStyle, State } from "./views";
+
+export const Aggregation = {
+  None: null,
+  Weekly: timeWeek,
+  Monthly: timeMonth,
+  Quarterly: timeMonth.every(3),
+  Yearly: timeYear,
+};
+
+export enum AggregationStyle {
+  Flows = "Flows", // sum of flows for the period
+  Balances = "Balances", // balance at the end of the period
+}
 
 export function parseDate(input: string): Date {
   const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(input.trim());
@@ -55,15 +67,10 @@ export type PostingGroup = {
   sum: Amount; // sum of posting amounts
   total: Amount; // running total across an array of groups
   balance: Amount; // balance of last posting in the group (or previous balance if the group is empty)
-  offset?: number; // used to cache offset value (x) in layered stack chart
-  width?: number; // used to cache width value (x) in layered stack chart
-  account?: Account; // used to cache account for the group
 };
 
-export function balanceOrSum(g: PostingGroup) {
-  return State.View.AggregationStyle == AggregationStyle.Flows
-    ? g.sum
-    : g.balance;
+export function balanceOrSum(g: PostingGroup, style: AggregationStyle) {
+  return style == AggregationStyle.Flows ? g.sum : g.balance;
 }
 
 export function groupBy(
@@ -71,6 +78,8 @@ export function groupBy(
   groupBy: TimeInterval,
   date: (p: Posting) => Date,
   commodity: Commodity,
+  start: Date,
+  end: Date,
 ): PostingGroup[] {
   const groups = new Map<string, Posting[]>();
   for (const p of postings) {
@@ -80,7 +89,7 @@ export function groupBy(
   }
   const total = new Amount(0, commodity);
   let balance = new Amount(0, commodity);
-  return groupBy.range(State.StartDate, State.EndDate).map((date) => {
+  return groupBy.range(start, end).map((date) => {
     let postings = groups.get(dateToString(date));
     const sum = new Amount(0, commodity);
     if (!postings || postings.length == 0) {
@@ -148,20 +157,25 @@ export function groupByWithSubAccounts(
   account: Account,
   groupKey: TimeInterval,
   maxAccounts: number,
+  start: Date,
+  end: Date,
   options?: {
     negated?: boolean;
     exclude?: Account[];
+    includeClosed?: boolean;
   },
 ) {
-  const opts = { negated: false, exclude: [] }; // default
+  const opts = {
+    negated: false,
+    exclude: [] as Account[],
+    includeClosed: false,
+  }; // default
   Object.assign(opts, options);
   // get all account group lists
-  const groups = account.withAllChildPostingGroups(
-    State.StartDate,
-    State.EndDate,
-    groupKey,
-    opts.exclude,
-  );
+  const groups = account.withAllChildPostingGroups(start, end, groupKey, {
+    exclude: opts.exclude,
+    includeClosed: opts.includeClosed,
+  });
   // compute average for each account
   const averages = groups.map((g, i) => {
     const lastGroup = last(g.groups);
