@@ -429,7 +429,13 @@ func (ats accountTotals) top(n int) (topn accountTotals, order []*coin.Account) 
 	}
 
 	sort.Slice(accounts, func(i int, j int) bool {
-		return magnitudes[accounts[i]].IsBigger(magnitudes[accounts[j]])
+		if cmp := magnitudes[accounts[i]].CmpMagnitude(magnitudes[accounts[j]]); cmp != 0 {
+			return cmp > 0
+		}
+		if accounts[i] == nil || accounts[j] == nil {
+			return accounts[i] != nil
+		}
+		return accounts[i].FullName < accounts[j].FullName
 	})
 	if len(accounts) <= n {
 		return ats, accounts
