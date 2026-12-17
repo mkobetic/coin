@@ -1,58 +1,23 @@
 import { select } from "d3-selection";
 import type { Account } from "./account";
-import {
-  Aggregation,
-  AggregationStyle,
-  type PostingGroup,
-  shortenAccountName,
-  topN,
-} from "./utils";
+import type { AppState, ViewActions, ViewPolicy } from "./state";
+import { Aggregation, AggregationStyle } from "./utils";
 import { viewAggregatedRegisterChart } from "./viewsAggregatedRegisterChart";
 import { viewBalances } from "./viewsBalances";
 import { viewBalancesChart } from "./viewsBalancesChart";
-import {
-  renderPostings,
-  renderPostingsWithSubAccounts,
-  viewRegister,
-} from "./viewsRegister";
+import { viewRegister } from "./viewsRegister";
 
 export { Aggregation, AggregationStyle };
 
-function defaultState() {
-  return {
-    // All these must be set after loading of data is finished, see initializeUI()
-    SelectedAccount: undefined as unknown as Account, // currently viewed account
-    AccountListRoot: undefined as unknown as Account, // account used to generate the account list
-    SelectedView: "Balances",
-    StartDate: new Date(),
-    EndDate: new Date(),
-    ShowClosedAccounts: false,
-    View: {
-      // Should we recurse into subaccounts
-      ShowSubAccounts: false,
-      ExcludeSubAccounts: [] as Account[],
-      ShowNotes: false, // Show notes in register view
-      Aggregate: "None" as keyof typeof Aggregation,
-      // How many largest subaccounts to show when aggregating.
-      AggregatedSubAccountMax: 5,
-      AggregationStyle: AggregationStyle.Flows as AggregationStyle,
-      ShowLocation: false, // Show transaction location info
-      BalanceDepth: 3, // How many levels of subaccounts to show in balance view
-    },
-  };
-}
-
-// UI State
-export const State = defaultState();
-
-export function resetState() {
-  Object.assign(State, defaultState());
-}
+export type ViewRenderer = (
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) => void;
 
 // Available view types by account category.
 // These define what is offered in the view drop-down.
 // All types have Register.
-export const Views = {
+export const Views: Record<string, Record<string, ViewRenderer>> = {
   Assets: {
     Balances: viewBalances,
     Register: viewRegister,
@@ -61,26 +26,29 @@ export const Views = {
   },
   Liabilities: {
     Balances: viewBalances,
-    Register: () => viewRegister({ negated: true }),
-    "Balances - Chart": () => viewBalancesChart({ negated: true }),
-    "Aggregated Register - Chart": () =>
-      viewAggregatedRegisterChart({ negated: true }),
+    Register: (state, actions) =>
+      viewRegister(state, actions, { negated: true }),
+    "Balances - Chart": (state, actions) =>
+      viewBalancesChart(state, actions, { negated: true }),
+    "Aggregated Register - Chart": (state, actions) =>
+      viewAggregatedRegisterChart(state, actions, { negated: true }),
   },
   Income: {
     Balances: viewBalances,
-    Register: () =>
-      viewRegister({
+    Register: (state, actions) =>
+      viewRegister(state, actions, {
         negated: true,
         aggregatedTotal: true,
       }),
-    "Balances - Chart": () => viewBalancesChart({ negated: true }),
-    "Aggregated Register - Chart": () =>
-      viewAggregatedRegisterChart({ negated: true }),
+    "Balances - Chart": (state, actions) =>
+      viewBalancesChart(state, actions, { negated: true }),
+    "Aggregated Register - Chart": (state, actions) =>
+      viewAggregatedRegisterChart(state, actions, { negated: true }),
   },
   Expenses: {
     Balances: viewBalances,
-    Register: () =>
-      viewRegister({
+    Register: (state, actions) =>
+      viewRegister(state, actions, {
         aggregatedTotal: true,
       }),
     "Balances - Chart": viewBalancesChart,
@@ -96,14 +64,25 @@ export const Views = {
   },
 };
 
-export const DefaultViews: Record<string, () => void> = {
+export const DefaultViews: Record<string, ViewRenderer> = {
   Balances: viewBalances,
   Register: viewRegister,
 };
 
-export function viewsForRoot(rootName: string): Record<string, () => void> {
-  return Views[rootName as keyof typeof Views] ?? DefaultViews;
+export function viewsForRoot(rootName: string): Record<string, ViewRenderer> {
+  return Views[rootName] ?? DefaultViews;
 }
+
+export function viewRequiresAggregation(viewId: string): boolean {
+  return viewId === "Aggregated Register - Chart";
+}
+
+export const RegistryViewPolicy: ViewPolicy = {
+  availableViews(rootName: string): string[] {
+    return Object.keys(viewsForRoot(rootName));
+  },
+  requiresAggregation: viewRequiresAggregation,
+};
 
 export function parsePositiveInt(value: string, fallback: number): number {
   const parsed = Number.parseInt(value, 10);
@@ -113,7 +92,11 @@ export function parsePositiveInt(value: string, fallback: number): number {
 
 // View components
 
-export function addIncludeSubAccountsInput(containerSelector: string) {
+export function addIncludeSubAccountsInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   container
     .append("label")
@@ -123,45 +106,54 @@ export function addIncludeSubAccountsInput(containerSelector: string) {
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.ShowSubAccounts = input.checked;
-      updateView();
+      actions.setViewOption({ ShowSubAccounts: input.checked });
     })
     .attr("id", "includeSubAccounts")
     .attr("type", "checkbox")
-    .property("checked", State.View.ShowSubAccounts);
+    .property("checked", state.View.ShowSubAccounts);
 }
 
-export function addIncludeNotesInput(containerSelector: string) {
+export function addIncludeNotesInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   container.append("label").attr("for", "includeNotes").text("Show Notes");
   container
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.ShowNotes = input.checked;
-      updateView();
+      actions.setViewOption({ ShowNotes: input.checked });
     })
     .attr("id", "includeNotes")
     .attr("type", "checkbox")
-    .property("checked", State.View.ShowNotes);
+    .property("checked", state.View.ShowNotes);
 }
 
-export function addShowLocationInput(containerSelector: string) {
+export function addShowLocationInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   container.append("label").attr("for", "showLocation").text("Show Location");
   container
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      State.View.ShowLocation = input.checked;
-      updateView();
+      actions.setViewOption({ ShowLocation: input.checked });
     })
     .attr("id", "showLocation")
     .attr("type", "checkbox")
-    .property("checked", State.View.ShowLocation);
+    .property("checked", state.View.ShowLocation);
 }
 
-export function addSubAccountMaxInput(containerSelector: string) {
+export function addSubAccountMaxInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   container.append("label").attr("for", "subAccountMax").text("SubAccount Max");
   container
@@ -170,38 +162,42 @@ export function addSubAccountMaxInput(containerSelector: string) {
       const input = e.currentTarget as HTMLInputElement;
       const value = parsePositiveInt(
         input.value,
-        State.View.AggregatedSubAccountMax,
+        state.View.AggregatedSubAccountMax,
       );
-      State.View.AggregatedSubAccountMax = value;
       input.value = String(value);
-      updateView();
+      actions.setViewOption({ AggregatedSubAccountMax: value });
     })
     .attr("id", "subAccountMax")
     .attr("type", "number")
     .attr("min", 1)
-    .property("value", State.View.AggregatedSubAccountMax);
+    .property("value", state.View.AggregatedSubAccountMax);
 }
 
-export function addBalanceDepthInput(containerSelector: string) {
+export function addBalanceDepthInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   container.append("label").attr("for", "balanceDepth").text("Depth");
   container
     .append("input")
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
-      const value = parsePositiveInt(input.value, State.View.BalanceDepth);
-      State.View.BalanceDepth = value;
+      const value = parsePositiveInt(input.value, state.View.BalanceDepth);
       input.value = String(value);
-      updateView();
+      actions.setViewOption({ BalanceDepth: value });
     })
     .attr("id", "balanceDepth")
     .attr("type", "number")
     .attr("min", 1)
-    .property("value", State.View.BalanceDepth);
+    .property("value", state.View.BalanceDepth);
 }
 
 export function addAggregateInput(
   containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
   options?: {
     includeNone?: boolean;
   },
@@ -212,41 +208,41 @@ export function addAggregateInput(
   container.append("label").attr("for", "aggregate").text("Aggregate");
   const aggregate = container.append("select").attr("id", "aggregate");
   aggregate.on("change", (e) => {
-    const select = e.currentTarget as HTMLSelectElement;
-    const selected = select.options[select.selectedIndex].value;
-    State.View.Aggregate = selected as keyof typeof Aggregation;
-    updateView();
+    const sel = e.currentTarget as HTMLSelectElement;
+    const selected = sel.options[sel.selectedIndex].value;
+    actions.setViewOption({
+      Aggregate: selected as keyof typeof Aggregation,
+    });
   });
   const data = Object.keys(Aggregation).filter(
     (k) => opts.includeNone || k != "None",
   );
-  if (!opts.includeNone && State.View.Aggregate == "None") {
-    State.View.Aggregate = data[0] as keyof typeof Aggregation;
-    updateAggregationForTimeRange();
-  }
   aggregate
     .selectAll("option")
     .data(data)
     .join("option")
-    .property("selected", (v) => v == State.View.Aggregate)
+    .property("selected", (v) => v == state.View.Aggregate)
     .property("value", (v) => v)
     .text((v) => v);
 }
 
-export function addAggregationStyleInput(containerSelector: string) {
+export function addAggregationStyleInput(
+  containerSelector: string,
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
   const container = select(containerSelector);
   const aggregate = container.append("select").attr("id", "aggregationStyle");
   aggregate.on("change", (e) => {
-    const select = e.currentTarget as HTMLSelectElement;
-    const selected = select.options[select.selectedIndex].value;
-    State.View.AggregationStyle = selected as AggregationStyle;
-    updateView();
+    const sel = e.currentTarget as HTMLSelectElement;
+    const selected = sel.options[sel.selectedIndex].value;
+    actions.setViewOption({ AggregationStyle: selected as AggregationStyle });
   });
   aggregate
     .selectAll("option")
     .data(Object.keys(AggregationStyle))
     .join("option")
-    .property("selected", (v) => v == State.View.AggregationStyle)
+    .property("selected", (v) => v == state.View.AggregationStyle)
     .property("value", (v) => v)
     .text((v) => v);
 }
@@ -254,171 +250,41 @@ export function addAggregationStyleInput(containerSelector: string) {
 export function addExcludedSubAccountsSpan(
   containerSelector: string,
   account: Account,
+  state: Readonly<AppState>,
+  actions: ViewActions,
 ) {
   const container = select(containerSelector);
   container.append("label").attr("for", "excludedSubAccounts").text("Exclude");
   const aggregate = container.append("span").attr("id", "excludedSubAccounts");
   aggregate
     .selectAll("span")
-    .data(State.View.ExcludeSubAccounts)
+    .data(state.View.ExcludeSubAccounts)
     .join("span")
     .on("click", (_, d) => {
-      const i = State.View.ExcludeSubAccounts.indexOf(d);
-      if (i >= 0) State.View.ExcludeSubAccounts.splice(i, 1);
-      updateView();
+      actions.includeSubAccount(d);
     })
     .text((v) => ` ${account.relativeName(v)}`);
 }
 
-// UI Node Selectors
+// View Container Helpers
 
-export const RootAccountSelect = "#sidebar select#root";
-export const AccountList = "#sidebar ul#accounts";
-
-export const ViewSelect = "#main #controls select#viewSelect";
-export const DateRangeSelect = "#main #controls select#dateRange";
-export const DatePrevButton = "#main #controls button#datePrev";
-export const DateNextButton = "#main #controls button#dateNext";
-export const StartDateInput = "#main #controls input#start";
-export const EndDateInput = "#main #controls input#end";
-export const ShowClosedAccounts = "#main #controls input#closedAccounts";
-export const AccountName = "#main output#account span#name";
-export const AccountCommodity = "#main output#account span#commodity";
 export const MainView = "#main section#viewContent";
-export const Details = "dialog#details";
 
 export function emptyElement(selector: string) {
   (select(selector).node() as Element).replaceChildren();
 }
 
-// UI Events
-
-export function updateView() {
-  const account = State.SelectedAccount.getRootAccount();
+export function renderActiveView(
+  state: Readonly<AppState>,
+  actions: ViewActions,
+) {
+  const account = state.SelectedAccount.getRootAccount();
   const selectedViews = viewsForRoot(account.name);
   const view =
-    selectedViews[State.SelectedView] ?? Object.values(selectedViews)[0];
-  view();
+    selectedViews[state.SelectedView] ?? Object.values(selectedViews)[0];
+  view(state, actions);
 }
 
-export function updateAggregationForTimeRange() {
-  if (State.View.Aggregate == "None") return;
-  const days =
-    (State.EndDate.getTime() - State.StartDate.getTime()) /
-    (1000 * 60 * 60 * 24);
-  if (days < 180) State.View.Aggregate = "Weekly";
-  else if (days < 3 * 180) State.View.Aggregate = "Monthly";
-  else if (days < 5 * 365) State.View.Aggregate = "Quarterly";
-  else State.View.Aggregate = "Yearly";
-}
-
-export function updateAccount() {
-  const account = State.SelectedAccount;
-  State.View.ExcludeSubAccounts = [];
-  const spans = select(AccountName)
-    .selectAll("span.account")
-    .data(account.withAllParents())
-    .join("span")
-    .classed("account", true)
-    .text((d) => (d.parent ? ":" : ""));
-  spans
-    .append("a")
-    .text((acc: Account) => acc.name)
-    .on("click", (_: Event, acc: Account) => {
-      State.SelectedAccount = acc;
-      if (acc.isParentOf(State.AccountListRoot)) updateAccounts();
-      else updateAccount();
-    });
-  select(AccountCommodity).text(` (${account.commodity})`);
-  updateView();
-}
-
-export function addViewSelect() {
-  emptyElement(ViewSelect);
-  const account = State.SelectedAccount.getRootAccount();
-  const selectedViews = Object.keys(viewsForRoot(account.name));
-  if (!selectedViews.includes(State.SelectedView))
-    State.SelectedView = selectedViews[0];
-  select(ViewSelect)
-    .on("change", (e) => {
-      const select = e.currentTarget as HTMLSelectElement;
-      State.SelectedView = select.options[select.selectedIndex].value;
-      updateView();
-    })
-    .selectAll("option")
-    .data(selectedViews)
-    .join("option")
-    .property("selected", (l) => l == State.SelectedView)
-    .text((l) => l);
-}
-
-type liWithAccount = HTMLLIElement & { __data__: Account };
-export function addAccountList() {
-  State.AccountListRoot = State.SelectedAccount;
-  select(AccountList)
-    .selectAll("li")
-    .data(
-      State.AccountListRoot.allChildren({
-        asOf: State.EndDate,
-        includeClosed: State.ShowClosedAccounts,
-      }),
-    )
-    .join("li")
-    .text((d) => shortenAccountName(State.SelectedAccount.relativeName(d), 40))
-    .on("click", (e: Event) => {
-      State.SelectedAccount = (e.currentTarget as liWithAccount).__data__;
-      updateAccount();
-    })
-    .on("dblclick", (e: Event) => {
-      State.SelectedAccount = (e.currentTarget as liWithAccount).__data__;
-      updateAccounts();
-    });
-}
-
-export function updateAccounts() {
-  addViewSelect();
-  addAccountList();
-  updateAccount();
-}
-
-export function showDetails(g: PostingGroup, withSubaccounts = false) {
-  emptyElement(Details);
-  const details = select<HTMLDialogElement, unknown>(Details);
-  const dialog = details.node();
-  const close = () => {
-    if (dialog?.open) dialog.close();
-  };
-  details
-    .insert("button")
-    .attr("type", "button")
-    .attr("class", "details-close")
-    .attr("aria-label", "Close details")
-    .text("× Close")
-    .on("click", close);
-  details.on("click", (e: MouseEvent) => {
-    if (!dialog || e.target !== dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const inDialog =
-      e.clientX >= rect.left &&
-      e.clientX <= rect.right &&
-      e.clientY >= rect.top &&
-      e.clientY <= rect.bottom;
-    if (!inDialog) close();
-  });
-  const account = State.SelectedAccount;
-  const data = topN(g.postings, 20, account.commodity);
-  const options = {
-    negated: false,
-    showLocation: true,
-  };
-  if (withSubaccounts)
-    renderPostingsWithSubAccounts(account, data, Details, options);
-  else renderPostings(account, data, Details, options);
-
-  if (dialog && !dialog.open) {
-    dialog.showModal();
-  }
-}
 export function addTableWithHeader(
   containerSelector: string,
   labels: string[],

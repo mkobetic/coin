@@ -4,23 +4,21 @@ import { schemeCategory10 } from "d3-scale-chromatic";
 import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account } from "./account";
+import type { AppState, ViewActions } from "./state";
 import {
+  Aggregation,
+  AggregationStyle,
   groupByWithSubAccounts,
   type PostingGroup,
   shortenAccountName,
 } from "./utils";
 import {
-  Aggregation,
-  AggregationStyle,
   addAggregateInput,
   addAggregationStyleInput,
   addExcludedSubAccountsSpan,
   addSubAccountMaxInput,
   emptyElement,
   MainView,
-  State,
-  showDetails,
-  updateView,
 } from "./views";
 
 type StackedBarSegment = {
@@ -35,35 +33,39 @@ type StackedBarSeries = {
   segments: StackedBarSegment[];
 };
 
-export function viewAggregatedRegisterChart(options?: {
-  negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-  exclude?: Account[];
-}) {
+export function viewAggregatedRegisterChart(
+  state: Readonly<AppState>,
+  actions: ViewActions,
+  options?: {
+    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
+    exclude?: Account[];
+  },
+) {
   const containerSelector = MainView;
-  const account = State.SelectedAccount;
-  const opts = { negated: false, exclude: State.View.ExcludeSubAccounts }; // defaults
+  const account = state.SelectedAccount;
+  const opts = { negated: false, exclude: state.View.ExcludeSubAccounts }; // defaults
   Object.assign(opts, options);
   // clear out the container
   emptyElement(containerSelector);
-  addAggregateInput(containerSelector, {
+  addAggregateInput(containerSelector, state, actions, {
     includeNone: false,
   });
-  addAggregationStyleInput(containerSelector);
-  addSubAccountMaxInput(containerSelector);
-  addExcludedSubAccountsSpan(containerSelector, account);
+  addAggregationStyleInput(containerSelector, state, actions);
+  addSubAccountMaxInput(containerSelector, state, actions);
+  addExcludedSubAccountsSpan(containerSelector, account, state, actions);
 
-  const groupKey = Aggregation[State.View.Aggregate] as TimeInterval;
-  const dates = groupKey.range(State.StartDate, State.EndDate);
-  const maxAccounts = State.View.AggregatedSubAccountMax;
+  const groupKey = Aggregation[state.View.Aggregate] as TimeInterval;
+  const dates = groupKey.range(state.StartDate, state.EndDate);
+  const maxAccounts = state.View.AggregatedSubAccountMax;
   const accountGroups = groupByWithSubAccounts(
     account,
     groupKey,
     maxAccounts,
-    State.StartDate,
-    State.EndDate,
-    { ...opts, includeClosed: State.ShowClosedAccounts },
+    state.StartDate,
+    state.EndDate,
+    { ...opts, includeClosed: state.ShowClosedAccounts },
   );
-  const maxLabelLength = Math.round(180 / State.View.AggregatedSubAccountMax);
+  const maxLabelLength = Math.round(180 / state.View.AggregatedSubAccountMax);
   const labelFromAccount = (a: Account | undefined) =>
     a ? shortenAccountName(account.relativeName(a), maxLabelLength) : "Other";
   const labels = accountGroups.map((gs) => labelFromAccount(gs.account));
@@ -71,7 +73,7 @@ export function viewAggregatedRegisterChart(options?: {
   // and max width for the x domain
   let max = 0;
   const amountFromGroup = (group: PostingGroup) =>
-    State.View.AggregationStyle == AggregationStyle.Flows
+    state.View.AggregationStyle == AggregationStyle.Flows
       ? group.sum
       : group.balance;
   const widthFromGroup = (group: PostingGroup) => {
@@ -123,7 +125,7 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("transform", `translate(${margin.left},${margin.top})`);
 
   const x = scaleLinear([0, max], [0, width]).nice();
-  const y = scaleTime([State.StartDate, State.EndDate], [0, plotHeight]);
+  const y = scaleTime([state.StartDate, state.EndDate], [0, plotHeight]);
   const z = scaleOrdinal(
     accountGroups.map((_, i) => i),
     schemeCategory10,
@@ -148,7 +150,7 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("x", (d) => x(d.offset))
     .attr("width", (d) => x(d.width))
     .attr("height", rowHeight - 1)
-    .on("click", (_, d) => showDetails(d.group, !d.account))
+    .on("click", (_, d) => actions.openDetails(d.group, !d.account))
     .append("title")
     .text(
       (d) => `${d.account?.fullName ?? "Other"} ${amountFromGroup(d.group)}`,
@@ -195,7 +197,6 @@ export function viewAggregatedRegisterChart(options?: {
     .attr("y", textOffset)
     .on("click", (_, d) => {
       if (!d) return;
-      State.View.ExcludeSubAccounts.push(d);
-      updateView();
+      actions.excludeSubAccount(d);
     });
 }

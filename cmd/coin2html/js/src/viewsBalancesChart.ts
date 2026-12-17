@@ -3,15 +3,10 @@ import { type HierarchyRectangularNode, stratify, treemap } from "d3-hierarchy";
 import { scaleSequential } from "d3-scale";
 import { interpolateBlues } from "d3-scale-chromatic";
 import { select } from "d3-selection";
+import type { AppState, ViewActions } from "./state";
 import { isDarkTheme } from "./theme";
 import type { AccountBalanceAndTotal } from "./utils";
-import {
-  addBalanceDepthInput,
-  emptyElement,
-  MainView,
-  State,
-  updateAccount,
-} from "./views";
+import { addBalanceDepthInput, emptyElement, MainView } from "./views";
 
 type TreemapNode = HierarchyRectangularNode<AccountBalanceAndTotal> & {
   nodeUid?: string;
@@ -19,26 +14,30 @@ type TreemapNode = HierarchyRectangularNode<AccountBalanceAndTotal> & {
 };
 
 // based on https://observablehq.com/@d3/nested-treemap
-export function viewBalancesChart(options?: {
-  negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-}) {
+export function viewBalancesChart(
+  state: Readonly<AppState>,
+  actions: ViewActions,
+  options?: {
+    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
+  },
+) {
   const containerSelector = MainView;
-  const account = State.SelectedAccount;
+  const account = state.SelectedAccount;
   const opts = { negated: false }; // defaults
   Object.assign(opts, options);
   emptyElement(containerSelector);
-  addBalanceDepthInput(containerSelector);
-  const date = State.EndDate;
+  addBalanceDepthInput(containerSelector, state, actions);
+  const date = state.EndDate;
   // build the hierarchical data structure that d3 treemap expects
   let root = stratify<AccountBalanceAndTotal>()
     .id(({ account }) => account.fullName)
     .parentId(({ account }) =>
-      account.parent && account.parent != State.SelectedAccount.parent
+      account.parent && account.parent != state.SelectedAccount.parent
         ? account.parent.fullName
         : undefined,
     )(
     account.withAllChildBalances(date, {
-      includeClosed: State.ShowClosedAccounts,
+      includeClosed: state.ShowClosedAccounts,
     }),
   );
   // compute the individual node.value that drives the treemap layout
@@ -62,7 +61,7 @@ export function viewBalancesChart(options?: {
   const nodesByDepth: TreemapNode[][] = Array.from(group(nodes, (d) => d.depth))
     .sort((a, b) => a[0] - b[0])
     .map((d) => d[1])
-    .slice(0, State.View.BalanceDepth);
+    .slice(0, state.View.BalanceDepth);
 
   let uidCounter = 0;
 
@@ -110,8 +109,7 @@ export function viewBalancesChart(options?: {
     .attr("width", (d) => d.x1 - d.x0)
     .attr("height", (d) => d.y1 - d.y0)
     .on("click", (_, { data }) => {
-      State.SelectedAccount = data.account;
-      updateAccount();
+      actions.selectAccount(data.account);
     });
 
   // add a clippath to clip the text to the rectangle
@@ -128,8 +126,7 @@ export function viewBalancesChart(options?: {
     .append("text")
     .attr("clip-path", (d) => `url(#${d.clipUid})`)
     .on("click", (_, { data }) => {
-      State.SelectedAccount = data.account;
-      updateAccount();
+      actions.selectAccount(data.account);
     })
     .selectAll("tspan")
     .data(({ data }) => {

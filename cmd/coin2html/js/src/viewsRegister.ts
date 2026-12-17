@@ -2,7 +2,9 @@ import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account, Posting } from "./account";
 import { Amount } from "./commodity";
+import type { AppState, ViewActions } from "./state";
 import {
+  Aggregation,
   balanceOrSum,
   dateToString,
   groupBy,
@@ -12,7 +14,6 @@ import {
   trimToDateRange,
 } from "./utils";
 import {
-  Aggregation,
   addAggregateInput,
   addAggregationStyleInput,
   addExcludedSubAccountsSpan,
@@ -23,51 +24,62 @@ import {
   addTableWithHeader,
   emptyElement,
   MainView,
-  State,
-  showDetails,
-  updateView,
 } from "./views";
 
-export function viewRegister(options?: {
-  negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
-  aggregatedTotal?: boolean; // include cumulative total in aggregated register
-}) {
+export function viewRegister(
+  state: Readonly<AppState>,
+  actions: ViewActions,
+  options?: {
+    negated?: boolean; // is this negatively denominated account (e.g. Income/Liability)
+    aggregatedTotal?: boolean; // include cumulative total in aggregated register
+  },
+) {
   const containerSelector = MainView;
-  const account = State.SelectedAccount;
+  const account = state.SelectedAccount;
   const opts = {
     negated: false,
     aggregatedTotal: false,
-    exclude: State.View.ExcludeSubAccounts,
+    exclude: state.View.ExcludeSubAccounts,
   };
   Object.assign(opts, options);
   // clear out the container
   emptyElement(containerSelector);
-  addIncludeSubAccountsInput(containerSelector);
-  addAggregateInput(containerSelector);
-  if (State.View.Aggregate == "None") {
-    addIncludeNotesInput(containerSelector);
-    addShowLocationInput(containerSelector);
+  addIncludeSubAccountsInput(containerSelector, state, actions);
+  addAggregateInput(containerSelector, state, actions);
+  if (state.View.Aggregate == "None") {
+    addIncludeNotesInput(containerSelector, state, actions);
+    addShowLocationInput(containerSelector, state, actions);
   } else {
-    addAggregationStyleInput(containerSelector);
-    if (State.View.ShowSubAccounts) {
-      addSubAccountMaxInput(containerSelector);
-      addExcludedSubAccountsSpan(containerSelector, account);
+    addAggregationStyleInput(containerSelector, state, actions);
+    if (state.View.ShowSubAccounts) {
+      addSubAccountMaxInput(containerSelector, state, actions);
+      addExcludedSubAccountsSpan(containerSelector, account, state, actions);
     }
   }
-  const groupKey = Aggregation[State.View.Aggregate];
+  const groupKey = Aggregation[state.View.Aggregate];
   if (groupKey) {
-    if (State.View.ShowSubAccounts)
+    if (state.View.ShowSubAccounts)
       viewRegisterAggregatedWithSubAccounts(
         containerSelector,
         groupKey,
         account,
+        state,
+        actions,
         opts,
       );
-    else viewRegisterAggregated(containerSelector, groupKey, account, opts);
+    else
+      viewRegisterAggregated(
+        containerSelector,
+        groupKey,
+        account,
+        state,
+        actions,
+        opts,
+      );
   } else {
-    if (State.View.ShowSubAccounts)
-      viewRegisterFullWithSubAccounts(containerSelector, account, opts);
-    else viewRegisterFull(containerSelector, account, opts);
+    if (state.View.ShowSubAccounts)
+      viewRegisterFullWithSubAccounts(containerSelector, account, state, opts);
+    else viewRegisterFull(containerSelector, account, state, opts);
   }
 }
 
@@ -75,6 +87,8 @@ function viewRegisterAggregated(
   containerSelector: string,
   groupKey: TimeInterval,
   account: Account,
+  state: Readonly<AppState>,
+  actions: ViewActions,
   options: {
     negated: boolean;
     aggregatedTotal: boolean;
@@ -84,14 +98,14 @@ function viewRegisterAggregated(
   if (options.aggregatedTotal) labels.push("Cum.Total");
   const table = addTableWithHeader(containerSelector, labels);
   const data = groupBy(
-    trimToDateRange(account.postings, State.StartDate, State.EndDate),
+    trimToDateRange(account.postings, state.StartDate, state.EndDate),
     groupKey,
     (p) => p.transaction.posted,
     account.commodity,
-    State.StartDate,
-    State.EndDate,
+    state.StartDate,
+    state.EndDate,
   );
-  const style = State.View.AggregationStyle;
+  const style = state.View.AggregationStyle;
   table
     .append("tbody")
     .selectAll("tr")
@@ -111,27 +125,29 @@ function viewRegisterAggregated(
     .join("td")
     .classed("amount", ([, , c]) => c == "amount")
     .text(([g, v]) => v(g))
-    .on("click", (_, [g]) => showDetails(g));
+    .on("click", (_, [g]) => actions.openDetails(g));
 }
 
 function viewRegisterAggregatedWithSubAccounts(
   containerSelector: string,
   groupKey: TimeInterval,
   account: Account,
+  state: Readonly<AppState>,
+  actions: ViewActions,
   options: {
     negated: boolean;
     aggregatedTotal: boolean;
     exclude: Account[];
   },
 ) {
-  const dates = groupKey.range(State.StartDate, State.EndDate);
+  const dates = groupKey.range(state.StartDate, state.EndDate);
   const groups = groupByWithSubAccounts(
     account,
     groupKey,
-    State.View.AggregatedSubAccountMax,
-    State.StartDate,
-    State.EndDate,
-    { ...options, includeClosed: State.ShowClosedAccounts },
+    state.View.AggregatedSubAccountMax,
+    state.StartDate,
+    state.EndDate,
+    { ...options, includeClosed: state.ShowClosedAccounts },
   );
   // convert the vertical groups into horizontal row data
   const total = new Amount(0, account.commodity);
@@ -162,15 +178,14 @@ function viewRegisterAggregatedWithSubAccounts(
     .append("table")
     .classed("data-table", true);
   const header = table.append("thead").append("tr");
-  const maxLabelLength = Math.round(150 / State.View.AggregatedSubAccountMax);
+  const maxLabelLength = Math.round(150 / state.View.AggregatedSubAccountMax);
   header
     .selectAll("th")
     .data(groups.map((g) => g.account))
     .join("th")
     .on("click", (_, d) => {
       if (!d) return;
-      State.View.ExcludeSubAccounts.push(d);
-      updateView();
+      actions.excludeSubAccount(d);
     })
     .text((a?: Account) =>
       a ? shortenAccountName(account.relativeName(a), maxLabelLength) : "Other",
@@ -178,7 +193,7 @@ function viewRegisterAggregatedWithSubAccounts(
   header.insert("th", ":first-child").text("Date");
   header.append("th").text("Total");
   if (options.aggregatedTotal) header.append("th").text("Cum.Total");
-  const style = State.View.AggregationStyle;
+  const style = state.View.AggregationStyle;
   table
     .append("tbody")
     .selectAll("tr")
@@ -200,25 +215,26 @@ function viewRegisterAggregatedWithSubAccounts(
     .join("td")
     .classed("amount", ([, , c]) => c == "amount")
     .text(([g, v]) => v(g))
-    .on("click", (_, [g]) => showDetails(g, true));
+    .on("click", (_, [g]) => actions.openDetails(g, true));
 }
 
 function viewRegisterFull(
   containerSelector: string,
   account: Account,
+  state: Readonly<AppState>,
   options: {
     negated: boolean;
   },
 ) {
   const data = trimToDateRange(
     account.postings,
-    State.StartDate,
-    State.EndDate,
+    state.StartDate,
+    state.EndDate,
   );
   renderPostings(account, data, containerSelector, {
     ...options,
-    showLocation: State.View.ShowLocation,
-    showNotes: State.View.ShowNotes,
+    showLocation: state.View.ShowLocation,
+    showNotes: state.View.ShowNotes,
   });
 }
 
@@ -289,19 +305,20 @@ export function renderPostings(
 function viewRegisterFullWithSubAccounts(
   containerSelector: string,
   account: Account,
+  state: Readonly<AppState>,
   options: {
     negated: boolean;
     exclude: Account[];
   },
 ) {
-  const data = account.withAllChildPostings(State.StartDate, State.EndDate, {
+  const data = account.withAllChildPostings(state.StartDate, state.EndDate, {
     exclude: options.exclude,
-    includeClosed: State.ShowClosedAccounts,
+    includeClosed: state.ShowClosedAccounts,
   });
   renderPostingsWithSubAccounts(account, data, containerSelector, {
     ...options,
-    showLocation: State.View.ShowLocation,
-    showNotes: State.View.ShowNotes,
+    showLocation: state.View.ShowLocation,
+    showNotes: state.View.ShowNotes,
   });
 }
 

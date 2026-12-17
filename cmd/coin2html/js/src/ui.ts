@@ -15,23 +15,33 @@ import {
   matchDateRangePreset,
   stepDateRange,
 } from "./dateRange";
+import { syncDetailsDialog } from "./details";
+import { type AppState, createStore, type UIRegion } from "./state";
 import { initTheme } from "./theme";
-import { dateToString, decodeImportedData, parseDate } from "./utils";
 import {
-  DateNextButton,
-  DatePrevButton,
-  DateRangeSelect,
-  EndDateInput,
+  dateToString,
+  decodeImportedData,
+  parseDate,
+  shortenAccountName,
+} from "./utils";
+import {
   MainView,
-  RootAccountSelect,
-  ShowClosedAccounts,
-  StartDateInput,
-  State,
-  updateAccounts,
-  updateAggregationForTimeRange,
-  updateView,
+  RegistryViewPolicy,
+  renderActiveView,
   viewsForRoot,
 } from "./views";
+
+export const RootAccountSelect = "#sidebar select#root";
+export const AccountList = "#sidebar ul#accounts";
+export const ViewSelect = "#main #controls select#viewSelect";
+export const DateRangeSelect = "#main #controls select#dateRange";
+export const DatePrevButton = "#main #controls button#datePrev";
+export const DateNextButton = "#main #controls button#dateNext";
+export const StartDateInput = "#main #controls input#start";
+export const EndDateInput = "#main #controls input#end";
+export const ShowClosedAccounts = "#main #controls input#closedAccounts";
+export const AccountName = "#main output#account span#name";
+export const AccountCommodity = "#main output#account span#commodity";
 
 export async function getImportedData(id: string): Promise<string> {
   const el = document.getElementById(id);
@@ -54,50 +64,70 @@ function showStartupError(err: unknown) {
 }
 
 export async function initializeUI() {
+  const store = createStore(RegistryViewPolicy);
+  const actions = store.actions;
+
   initTheme(() => {
-    if (State.SelectedAccount) updateView();
+    if (store.state.SelectedAccount) {
+      renderActiveView(store.state, actions);
+    }
   });
 
-  // Need to load before initializing the UI state.
+  // Load journal before initializing the UI state.
   loadJournal(await getImportedData("importedJournal"));
   const initialAccount = Accounts.Assets ?? Roots[0];
   if (!initialAccount) {
     throw new Error("Journal contains no accounts");
   }
-  State.SelectedAccount = initialAccount;
-  State.SelectedView = Object.keys(
-    viewsForRoot(initialAccount.getRootAccount().name),
-  )[0];
-  State.StartDate = MinDate;
-  State.EndDate = MaxDate;
-  State.ShowClosedAccounts = false;
 
   const minDate = dateToString(new Date(MinDate.getFullYear(), 0, 1));
   const maxDate = dateToString(new Date(MaxDate.getFullYear() + 1, 0, 1));
   const presets = buildDateRangePresets(MinDate, MaxDate);
 
-  const syncDateControls = () => {
-    const startStr = dateToString(State.StartDate);
-    const endStr = dateToString(State.EndDate);
-    select(StartDateInput).property("value", startStr);
-    select(EndDateInput).property("value", endStr);
+  const renderSidebar = (state: Readonly<AppState>) => {
+    const rootName = state.SelectedAccount.getRootAccount().fullName;
+    select(RootAccountSelect).property("value", rootName);
+    select(AccountList)
+      .selectAll<HTMLLIElement, Account>("li")
+      .data(
+        state.AccountListRoot.allChildren({
+          asOf: state.EndDate,
+          includeClosed: state.ShowClosedAccounts,
+        }),
+      )
+      .join("li")
+      .text((d) =>
+        shortenAccountName(state.AccountListRoot.relativeName(d), 40),
+      )
+      .on("click", (_, d) => {
+        store.selectAccount(d);
+      })
+      .on("dblclick", (_, d) => {
+        store.selectAccount(d, { rerootSidebar: true });
+      });
+  };
+
+  const renderHeader = (state: Readonly<AppState>) => {
+    // Date controls
+    select(StartDateInput).property("value", dateToString(state.StartDate));
+    select(EndDateInput).property("value", dateToString(state.EndDate));
     const matched = matchDateRangePreset(
-      State.StartDate,
-      State.EndDate,
+      state.StartDate,
+      state.EndDate,
       presets,
     );
     select(DateRangeSelect).property("value", matched);
     select(DatePrevButton)
       .property(
         "disabled",
-        !canStepDateRange(State.StartDate, State.EndDate, MinDate, MaxDate, -1),
+        !canStepDateRange(state.StartDate, state.EndDate, MinDate, MaxDate, -1),
       )
       .attr(
         "title",
         formatRangeTooltip(
           -1,
-          State.StartDate,
-          State.EndDate,
+          state.StartDate,
+          state.EndDate,
           MinDate,
           MaxDate,
         ),
@@ -105,28 +135,65 @@ export async function initializeUI() {
     select(DateNextButton)
       .property(
         "disabled",
-        !canStepDateRange(State.StartDate, State.EndDate, MinDate, MaxDate, 1),
+        !canStepDateRange(state.StartDate, state.EndDate, MinDate, MaxDate, 1),
       )
       .attr(
         "title",
-        formatRangeTooltip(1, State.StartDate, State.EndDate, MinDate, MaxDate),
+        formatRangeTooltip(1, state.StartDate, state.EndDate, MinDate, MaxDate),
       );
+
+    // Closed accounts checkbox
+    select(ShowClosedAccounts).property("checked", state.ShowClosedAccounts);
+
+    // View select options for active root category
+    const rootAccount = state.SelectedAccount.getRootAccount();
+    const availableViews = Object.keys(viewsForRoot(rootAccount.name));
+    select(ViewSelect)
+      .selectAll("option")
+      .data(availableViews)
+      .join("option")
+      .attr("value", (l) => l)
+      .property("selected", (l) => l == state.SelectedView)
+      .text((l) => l);
+
+    // Breadcrumb heading & commodity
+    const account = state.SelectedAccount;
+    const spans = select(AccountName)
+      .selectAll<HTMLSpanElement, Account>("span.account")
+      .data(account.withAllParents())
+      .join("span")
+      .classed("account", true)
+      .text((d) => (d.parent ? ":" : ""));
+    spans
+      .append("a")
+      .text((acc) => acc.name)
+      .on("click", (_, acc) => {
+        store.selectAccount(acc);
+      });
+    select(AccountCommodity).text(` (${account.commodity})`);
   };
 
-  const applyDateRange = (start: Date, end: Date) => {
-    State.StartDate = start;
-    State.EndDate = end;
-    syncDateControls();
-    updateAggregationForTimeRange();
-    updateView();
+  const render = (
+    regions: ReadonlySet<UIRegion>,
+    state: Readonly<AppState>,
+  ) => {
+    if (regions.has("sidebar")) renderSidebar(state);
+    if (regions.has("header")) renderHeader(state);
+    if (regions.has("viewControls") || regions.has("viewBody")) {
+      renderActiveView(state, actions);
+    }
+    if (regions.has("details")) {
+      syncDetailsDialog(state, () => store.closeDetails());
+    }
   };
 
+  // Wire static shell event handlers once.
   select(DateRangeSelect)
     .on("change", (e) => {
       const sel = e.currentTarget as HTMLSelectElement;
       const preset = presets.find((p) => p.id === sel.value);
       if (preset?.range) {
-        applyDateRange(
+        store.setDateRange(
           new Date(preset.range.start),
           new Date(preset.range.end),
         );
@@ -141,24 +208,24 @@ export async function initializeUI() {
 
   select(DatePrevButton).on("click", () => {
     const next = stepDateRange(
-      State.StartDate,
-      State.EndDate,
+      store.state.StartDate,
+      store.state.EndDate,
       MinDate,
       MaxDate,
       -1,
     );
-    applyDateRange(next.start, next.end);
+    store.setDateRange(next.start, next.end);
   });
 
   select(DateNextButton).on("click", () => {
     const next = stepDateRange(
-      State.StartDate,
-      State.EndDate,
+      store.state.StartDate,
+      store.state.EndDate,
       MinDate,
       MaxDate,
       1,
     );
-    applyDateRange(next.start, next.end);
+    store.setDateRange(next.start, next.end);
   });
 
   select(EndDateInput)
@@ -167,45 +234,53 @@ export async function initializeUI() {
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
       const end = input.value ? parseDate(input.value) : new Date(MaxDate);
-      const start = end < State.StartDate ? new Date(end) : State.StartDate;
-      applyDateRange(start, end);
+      const start =
+        end < store.state.StartDate ? new Date(end) : store.state.StartDate;
+      store.setDateRange(start, end);
     });
+
   select(StartDateInput)
     .property("min", minDate)
     .property("max", maxDate)
     .on("change", (e) => {
       const input = e.currentTarget as HTMLInputElement;
       const start = input.value ? parseDate(input.value) : new Date(MinDate);
-      const end = start > State.EndDate ? new Date(start) : State.EndDate;
-      applyDateRange(start, end);
+      const end =
+        start > store.state.EndDate ? new Date(start) : store.state.EndDate;
+      store.setDateRange(start, end);
     });
 
-  syncDateControls();
-  type optionWithAccount = HTMLOptionElement & { __data__: Account };
+  select(ViewSelect).on("change", (e) => {
+    const sel = e.currentTarget as HTMLSelectElement;
+    store.selectView(sel.value);
+  });
+
   select(RootAccountSelect)
-    .on("change", (e: Event) => {
-      const select = e.currentTarget as HTMLSelectElement;
-      const account = (
-        select.options[select.selectedIndex] as optionWithAccount
-      ).__data__;
-      State.SelectedAccount = account;
-      updateAccounts();
+    .on("change", (e) => {
+      const sel = e.currentTarget as HTMLSelectElement;
+      const account = Accounts[sel.value];
+      if (account) store.selectRoot(account);
     })
     .selectAll("option")
     .data(Roots)
     .join("option")
-    .property("selected", (d) => d == State.SelectedAccount)
+    .attr("value", (d) => d.fullName)
     .text((d) => d.fullName);
-  select(ShowClosedAccounts)
-    .on("change", (e: Event) => {
-      const input = e.currentTarget as HTMLInputElement;
-      State.ShowClosedAccounts = input.checked;
-      updateAccounts();
-    })
-    .property("checked", State.ShowClosedAccounts);
 
-  // trigger account selection
-  updateAccounts();
+  select(ShowClosedAccounts).on("change", (e) => {
+    const input = e.currentTarget as HTMLInputElement;
+    store.setShowClosedAccounts(input.checked);
+  });
+
+  store.subscribe(render);
+  store.init({
+    account: initialAccount,
+    startDate: MinDate,
+    endDate: MaxDate,
+    showClosedAccounts: false,
+  });
+
+  return store;
 }
 
 if (
