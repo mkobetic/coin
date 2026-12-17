@@ -8,10 +8,29 @@
     <section id="header">
       <section id="controls">
         <select id="view"></select>
-        <label for="start">From</label>
-        <input type="date" id="start" />
-        <label for="end">To</label>
-        <input type="date" id="end" />
+        <span id="dateControls">
+          <select id="dateRange" aria-label="Date range preset"></select>
+          <button
+            type="button"
+            id="datePrev"
+            title="Previous period"
+            aria-label="Previous period"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            id="dateNext"
+            title="Next period"
+            aria-label="Next period"
+          >
+            ›
+          </button>
+          <label for="start">From</label>
+          <input type="date" id="start" />
+          <label for="end">To</label>
+          <input type="date" id="end" />
+        </span>
         <label for="closedAccounts">Closed Accounts</label>
         <input type="checkbox" id="closedAccounts" />
       </section>
