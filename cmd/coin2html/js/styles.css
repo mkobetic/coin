@@ -1,24 +1,24 @@
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --fg: #111111;
-  --link: #0056b3;
-  --link-visited: #551a8b;
-  --hover-bg: gray;
-  --table-header-bg: darkcyan;
-  --table-header-fg: #ffffff;
-  --table-row-even-bg: lightgray;
-  --table-row-hover-bg: gray;
-  --details-bg: #ffffff;
-  --details-border: #333333;
-  --control-bg: #ffffff;
-  --control-fg: #111111;
-  --control-border: #888888;
-  --control-hover-bg: #eaeaea;
-  --treemap-text: #111111;
-  --treemap-stroke: none;
+  --bg: #f1f3f6;
+  --fg: #24292f;
+  --link: #0969da;
+  --link-visited: #6639ba;
+  --hover-bg: #c6d0dd;
+  --table-header-bg: #127780;
+  --table-header-fg: #f7f9fb;
+  --table-row-even-bg: #dce2ea;
+  --table-row-hover-bg: #c6d0dd;
+  --details-bg: #f6f8fa;
+  --details-border: #8c96a4;
+  --control-bg: #f8f9fb;
+  --control-fg: #24292f;
+  --control-border: #aeb7c4;
+  --control-hover-bg: #e3e8ef;
+  --treemap-text: #1f242b;
+  --treemap-stroke: #f1f3f6;
   --chart-bar-text: #ffffff;
-  --chart-hover-fill: gray;
+  --chart-hover-fill: #8c96a4;
 }
 
 :root[data-theme="dark"] {
@@ -27,11 +27,11 @@
   --fg: #d8dde6;
   --link: #79b8ff;
   --link-visited: #be9ef5;
-  --hover-bg: #3c4350;
+  --hover-bg: #475060;
   --table-header-bg: #1b656d;
   --table-header-fg: #edf1f5;
-  --table-row-even-bg: #30353f;
-  --table-row-hover-bg: #3e4552;
+  --table-row-even-bg: #353b47;
+  --table-row-hover-bg: #475060;
   --details-bg: #2e333d;
   --details-border: #636d7d;
   --control-bg: #323844;
@@ -96,8 +96,23 @@ button {
   padding: 2px 8px;
 }
 
-button:hover {
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:hover:not(:disabled) {
   background-color: var(--control-hover-bg);
+}
+
+#dateControls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#dateControls button {
+  padding: 1px 6px;
 }
 
 /* SIDEBAR */

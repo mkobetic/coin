@@ -259,6 +259,9 @@ export const RootAccountSelect = "#sidebar select#root";
 export const AccountList = "#sidebar ul#accounts";
 
 export const ViewSelect = "#main #controls select#view";
+export const DateRangeSelect = "#main #controls select#dateRange";
+export const DatePrevButton = "#main #controls button#datePrev";
+export const DateNextButton = "#main #controls button#dateNext";
 export const StartDateInput = "#main #controls input#start";
 export const EndDateInput = "#main #controls input#end";
 export const ShowClosedAccounts = "#main #controls input#closedAccounts";
