@@ -3,6 +3,7 @@ import { type HierarchyRectangularNode, stratify, treemap } from "d3-hierarchy";
 import { scaleSequential } from "d3-scale";
 import { interpolateBlues } from "d3-scale-chromatic";
 import { select } from "d3-selection";
+import { isDarkTheme } from "./theme";
 import type { AccountBalanceAndTotal } from "./utils";
 import {
   addBalanceDepthInput,
@@ -64,6 +65,7 @@ export function viewBalancesChart(options?: {
   const svg = view
     .append("svg")
     .attr("id", "chart")
+    .attr("class", "treemap")
     .attr("width", "100%")
     .attr("height", height);
   // .attr("viewBox", [0, 0, width, height]);
@@ -72,10 +74,10 @@ export function viewBalancesChart(options?: {
   //   "max-width: 100%; height: auto; overflow: visible; font: 10px sans-serif;"
   // );
 
-  const color = scaleSequential(
-    [0, nodesByDepth.length * 1.5],
-    interpolateBlues,
-  );
+  const maxDepth = Math.max(nodesByDepth.length, 1);
+  const color = isDarkTheme()
+    ? scaleSequential([0, maxDepth], (t) => interpolateBlues(0.98 - t * 0.32))
+    : scaleSequential([0, nodesByDepth.length * 1.5], interpolateBlues);
 
   const node = svg
     .selectAll("g")

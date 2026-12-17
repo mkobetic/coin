@@ -112,3 +112,25 @@ func Test_TimeTotalAndAccountTotalsHelpers(t *testing.T) {
 	assert.True(t, strings.Contains(s, "nil:1(2025/01/01)"))
 	ats.validate()
 }
+
+func Test_AccountTotalsTopDeterministicTieBreak(t *testing.T) {
+	parent := &coin.Account{Name: "Expenses", FullName: "Expenses", Commodity: CAD}
+	food := &coin.Account{Name: "Food", FullName: "Expenses:Food", Commodity: CAD}
+	auto := &coin.Account{Name: "Auto", FullName: "Expenses:Auto", Commodity: CAD}
+	big := &coin.Account{Name: "Rent", FullName: "Expenses:Rent", Commodity: CAD}
+
+	for range 50 {
+		ats := accountTotals{
+			food:   makeTimeTotals(&month, "2025/01/01:100"),
+			parent: makeTimeTotals(&month, "2025/01/01:100"),
+			auto:   makeTimeTotals(&month, "2025/01/01:100"),
+			big:    makeTimeTotals(&month, "2025/01/01:500"),
+		}
+		_, order := ats.top(5)
+		assert.Equal(t, len(order), 4)
+		assert.Equal(t, order[0], big)
+		assert.Equal(t, order[1], parent)
+		assert.Equal(t, order[2], auto)
+		assert.Equal(t, order[3], food)
+	}
+}

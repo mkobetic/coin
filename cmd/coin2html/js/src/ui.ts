@@ -7,6 +7,7 @@ import {
   MinDate,
   Roots,
 } from "./account";
+import { initTheme } from "./theme";
 import { dateToString, decodeImportedData, parseDate } from "./utils";
 import {
   EndDateInput,
@@ -27,6 +28,10 @@ async function getImportedData(id: string): Promise<string> {
 }
 
 async function initializeUI() {
+  initTheme(() => {
+    if (State.SelectedAccount) updateView();
+  });
+
   // Need to load before initializing the UI state.
   loadJournal(await getImportedData("importedJournal"));
   State.SelectedAccount = Accounts.Assets ?? Roots[0];
