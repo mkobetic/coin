@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/internal/assert"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 var CAD = &coin.Commodity{Id: "CAD", Decimals: 2}

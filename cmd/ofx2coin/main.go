@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/aclindsa/ofxgo"
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/check"
+	"github.com/mkobetic/coin/internal/check"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 const usage = `Usage: ofx2coin [flags] files...

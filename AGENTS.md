@@ -6,12 +6,13 @@
 
 This repository contains two distinct projects that are developed somewhat independently and coupled only through a narrow build and JSON data boundary:
 
-1. **Main Go Project (Repository Root & `cmd/*`)**
-   - Module `github.com/mkobetic/coin` (Go 1.24): core accounting domain, parser, and journal engine at the repository root, plus internal packages:
-     - `assert/`: lightweight unit-test assertion helpers (`Equal`, `EqualStrings`, `NoError`, `True`, `False`, `NotNil`) used by `*_test.go`
-     - `check/` & `check/warn/`: fatal CLI/parser assertions (`check.If`, `check.NoError` exit with status 1) and warning helpers
-     - `rex/`: thin `regexp` wrapper supporting composable regexes (`rex.MustCompile`) and named submatch maps (`Match`)
-     - `gnucash/`: GnuCash XML v2 parser/model used by `cmd/gc2coin`
+1. **Main Go Project (`internal/*` & `cmd/*`)**
+   - Module `github.com/mkobetic/coin` (Go 1.25): core accounting domain and helper packages under `internal/`:
+     - `internal/coin/`: core accounting domain, parser, and journal engine (`package coin`)
+     - `internal/assert/`: lightweight unit-test assertion helpers (`Equal`, `EqualStrings`, `NoError`, `True`, `False`, `NotNil`) used by `*_test.go`
+     - `internal/check/` & `internal/check/warn/`: fatal CLI/parser assertions (`check.If`, `check.NoError` exit with status 1) and warning helpers
+     - `internal/rex/`: thin `regexp` wrapper supporting composable regexes (`rex.MustCompile`) and named submatch maps (`Match`)
+     - `internal/gnucash/`: GnuCash XML v2 parser/model used by `cmd/gc2coin`
    - CLI binaries under `cmd/`:
      - `cmd/coin`: primary CLI with subcommands `balance` (`bal`, `b`, default), `register` (`reg`, `r`), `accounts` (`acc`, `a`), `commodities` (`com`, `c`), `dump` (`d`), `format` (`fmt`, `f`), `modify` (`mod`, `m`), `tags`, `stats` (`s`), `test` (`t`), and `version` (`ver`, `v`)
      - `cmd/gc2coin`: GnuCash XML v2 importer
@@ -25,7 +26,7 @@ This repository contains two distinct projects that are developed somewhat indep
 
 ### Boundary & Independent Development Guidelines
 
-- **Go-only changes**: Work directly in the root package and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/app.js` to exist for `//go:embed` in `cmd/coin2html`.
+- **Go-only changes**: Work directly in `internal/*` and `cmd/*`. Do not modify or rebuild `cmd/coin2html/js/` unless the JSON data contract emitted by `cmd/coin2html/main.go` changes. Note that `go test ./...` requires `cmd/coin2html/js/dist/app.js` to exist for `//go:embed` in `cmd/coin2html`.
 - **JS/TS-only changes**: Work inside `cmd/coin2html/js/` following [`cmd/coin2html/js/AGENTS.md`](cmd/coin2html/js/AGENTS.md). Run tests and linters directly via `npm --prefix cmd/coin2html/js` without rebuilding Go binaries during iteration.
 - **Cross-boundary / Integration changes**:
   - The contract between `cmd/coin2html/main.go` and `cmd/coin2html/js/` consists of:
@@ -39,12 +40,12 @@ This repository contains two distinct projects that are developed somewhat indep
 ## Go Project Conventions & Domain Invariants
 
 - **Minimal dependencies & static builds**: All Go builds and tests run with `CGO_ENABLED=0`. Avoid introducing new external Go dependencies unless explicitly requested; use the existing `assert` package in unit tests.
-- **Fixed-point `Amount` arithmetic & formatting (`amount.go`)**:
+- **Fixed-point `Amount` arithmetic & formatting (`internal/coin/amount.go`)**:
   - `Amount` is implemented as `big.Int` paired with a `Commodity`.
   - Precision (decimal places) is strictly dictated by the `Commodity` (`commodity.Decimals`), never inferred from amount literals.
   - Computations truncate to the commodity's decimal places at every step.
   - `Amount` implements `fmt.Formatter`: `%f`/`%a` prints plain fixed-point numbers, `%d` prints with comma thousands separators (used by the `-ts` CLI flag), and `%#v` prints the internal rational representation. Input parsing (`AmountREX`) accepts optional comma thousands separators (e.g. `1,000.00 CAD`).
-- **Strict upfront definitions & global journal state (`coin.go`, `account.go`, `commodity.go`)**:
+- **Strict upfront definitions & global journal state (`internal/coin/coin.go`, `account.go`, `commodity.go`)**:
   - Accounts and commodities are never inferred; `LoadAll()` loads `commodities.coin`, prices (`prices.coin` or `*.prices`), `accounts.coin`, and transaction `*.coin` files from `$COINDB`, then runs `ResolveAll()` (`ResolvePrices`, `ResolveAccounts`, `ResolveTransactions`).
   - Journal state lives in package-level globals (`Commodities`, `AccountsByName`, `Root`, `Unbalanced`, `Prices`, `Transactions`, `Tests`). Keep unit tests isolated from shared global state via `coin.Reset()` (or save/restore helpers).
   - Accounts are single-commodity. Account patterns support shortened paths and `::` wildcards (`ToRegex`, `MustFindAccount`).

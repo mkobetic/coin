@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/internal/assert"
 )
 
 func Test_Source(t *testing.T) {

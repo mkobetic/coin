@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/assert"
+	"github.com/mkobetic/coin/internal/assert"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 func setupDumpFixture(t *testing.T) (dir, file string) {

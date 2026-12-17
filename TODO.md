@@ -42,13 +42,11 @@
 
 - how to match :Acct when there's :XAcct as well?
 - register: show posting commodity (not just total commodity) — `printLong` currently prints the posting's commodity next to the parent-converted running total while omitting it on the posting quantity
-- `Commodity.NewAmountFloat` `int64` conversion can overflow (`commodity.go`)
+- `Commodity.NewAmountFloat` `int64` conversion can overflow (`internal/coin/commodity.go`)
 
 ### Cleanup / Maintenance
 
-- remove unused legacy `cmd/coin/charts.go` and `decode()` in `cmd/coin/utils.go`
-- upgrade deprecated `actions/checkout@v2` and `actions/setup-go@v2` in `.github/workflows/test.yaml` and `.github/workflows/release.yaml`
-- consider removing unused `csv_acctid` (and eventually obsolete `ofx_bankid`/`ofx_acctid`) in `account.go`
+- consider removing unused `csv_acctid` (and eventually obsolete `ofx_bankid`/`ofx_acctid`) in `internal/coin/account.go`
 
 ### Maybe
 

@@ -12,14 +12,14 @@ import (
 	"sort"
 	"time"
 
-	"github.com/mkobetic/coin"
-	"github.com/mkobetic/coin/check"
+	"github.com/mkobetic/coin/internal/check"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 var (
-	begin, end      coin.Date
+	begin, end                            coin.Date
 	byYear, byMonth, asJson, withBalances bool
-	rnd             = rand.New(rand.NewSource(time.Now().Unix()))
+	rnd                                   = rand.New(rand.NewSource(time.Now().Unix()))
 )
 
 const usage = `Usage: gen2coin [flags] [directory path]

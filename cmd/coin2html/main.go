@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mkobetic/coin"
+	"github.com/mkobetic/coin/internal/coin"
 )
 
 //go:generate npm --prefix js run build

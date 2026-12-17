@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mkobetic/coin"
+	"github.com/mkobetic/coin/internal/coin"
 	finance "github.com/piquette/finance-go"
 	"github.com/piquette/finance-go/forex"
 	"github.com/piquette/finance-go/quote"
@@ -55,7 +55,7 @@ func (cmd *cmdCommodities) init() {
 func (cmd *cmdCommodities) execute(f io.Writer) {
 	if cmd.NArg() > 0 {
 		commodity := coin.Commodities[cmd.Arg(0)]
-		if (commodity == nil) {
+		if commodity == nil {
 			fmt.Fprintf(os.Stderr, "%s: unknown commodity\n", cmd.Arg(0))
 			return
 		}
