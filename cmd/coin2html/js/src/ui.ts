@@ -17,11 +17,17 @@ import {
   stepDateRange,
 } from "./dateRange";
 import { syncDetailsDialog } from "./details";
+import {
+  type HashDefaults,
+  resolveHashNavigation,
+  stateToHash,
+} from "./hashState";
 import { type AppState, createStore, type UIRegion } from "./state";
 import { initTheme } from "./theme";
 import {
   dateToString,
   decodeImportedData,
+  filterAccounts,
   parseDate,
   shortenAccountName,
 } from "./utils";
@@ -32,6 +38,7 @@ import {
 } from "./viewRegistry";
 
 export const RootAccountSelect = "#sidebar select#root";
+export const AccountFilterInput = "#sidebar input#accountFilter";
 export const AccountList = "#sidebar ul#accounts";
 export const ViewSelect = "#main #controls select#viewSelect";
 export const DateRangeSelect = "#main #controls select#dateRange";
@@ -67,6 +74,10 @@ function showStartupError(err: unknown) {
   target.replaceChildren(banner);
 }
 
+function normalizeHash(hash: string): string {
+  return hash === "#" ? "" : hash;
+}
+
 export async function initializeUI() {
   const store = createStore(RegistryViewPolicy);
   const actions = store.actions;
@@ -81,27 +92,65 @@ export async function initializeUI() {
 
   // Load journal before initializing the UI state.
   loadJournal(await getImportedData("importedJournal"));
-  const initialAccount = Accounts.Assets ?? Roots[0];
-  if (!initialAccount) {
+  const defaultAccount = Accounts.Assets ?? Roots[0];
+  if (!defaultAccount) {
     throw new Error("Journal contains no accounts");
   }
+
+  const defaultView = Object.keys(
+    viewsForRoot(defaultAccount.getRootAccount().name),
+  )[0];
+  const hashDefaults: HashDefaults = {
+    account: defaultAccount.fullName,
+    view: defaultView,
+    from: dateToString(MinDate),
+    to: dateToString(MaxDate),
+    closed: false,
+  };
 
   const minDate = dateToString(new Date(MinDate.getFullYear(), 0, 1));
   const maxDate = dateToString(new Date(MaxDate.getFullYear() + 1, 0, 1));
   const presets = buildDateRangePresets(MinDate, MaxDate);
 
+  let accountFilter = "";
+  let syncingFromHash = false;
+  let lastWrittenHash: string | null = null;
+
+  const syncSidebarActive = (state: Readonly<AppState>) => {
+    select(AccountList)
+      .selectAll<HTMLButtonElement, Account>("button.account-item")
+      .classed("selected", (d) => d === state.SelectedAccount)
+      .attr("aria-current", (d) =>
+        d === state.SelectedAccount ? "page" : null,
+      );
+  };
+
   const renderSidebar = (state: Readonly<AppState>) => {
     const rootName = state.SelectedAccount.getRootAccount().fullName;
     select(RootAccountSelect).property("value", rootName);
-    select(AccountList)
+    const visible = filterAccounts(
+      state.AccountListRoot.allChildren({
+        asOf: state.EndDate,
+        includeClosed: state.ShowClosedAccounts,
+      }),
+      state.AccountListRoot,
+      accountFilter,
+    );
+    const items = select(AccountList)
       .selectAll<HTMLLIElement, Account>("li")
-      .data(
-        state.AccountListRoot.allChildren({
-          asOf: state.EndDate,
-          includeClosed: state.ShowClosedAccounts,
-        }),
+      .data(visible, (d) => d.fullName)
+      .join("li");
+    items
+      .selectAll<HTMLButtonElement, Account>("button.account-item")
+      .data((d) => [d])
+      .join("button")
+      .attr("type", "button")
+      .attr("class", "account-item")
+      .attr("title", (d) => d.fullName)
+      .classed("selected", (d) => d === state.SelectedAccount)
+      .attr("aria-current", (d) =>
+        d === state.SelectedAccount ? "page" : null,
       )
-      .join("li")
       .text((d) =>
         shortenAccountName(state.AccountListRoot.relativeName(d), 40),
       )
@@ -171,7 +220,9 @@ export async function initializeUI() {
       .classed("account", true)
       .text((d) => (d.parent ? ":" : ""));
     spans
-      .append("a")
+      .append("button")
+      .attr("type", "button")
+      .attr("class", "breadcrumb-link")
       .text((acc) => acc.name)
       .on("click", (_, acc) => {
         store.selectAccount(acc);
@@ -179,12 +230,33 @@ export async function initializeUI() {
     select(AccountCommodity).text(` (${account.commodity})`);
   };
 
+  const syncHashFromState = (state: Readonly<AppState>) => {
+    if (syncingFromHash || !globalThis.location) return;
+    const nextHash = stateToHash(state, hashDefaults);
+    const currentHash = normalizeHash(globalThis.location.hash ?? "");
+    if (nextHash !== currentHash) {
+      try {
+        lastWrittenHash = nextHash;
+        globalThis.location.hash = nextHash;
+      } catch {
+        lastWrittenHash = null;
+      }
+    }
+  };
+
   const render = (
     regions: ReadonlySet<UIRegion>,
     state: Readonly<AppState>,
   ) => {
-    if (regions.has("sidebar")) renderSidebar(state);
-    if (regions.has("header")) renderHeader(state);
+    if (regions.has("sidebar")) {
+      renderSidebar(state);
+    } else if (regions.has("header")) {
+      syncSidebarActive(state);
+    }
+    if (regions.has("header")) {
+      renderHeader(state);
+      syncHashFromState(state);
+    }
     const active = resolveActiveView(state);
     if (regions.has("viewControls")) {
       const controlsEl = document.querySelector<HTMLElement>(ViewControls);
@@ -204,6 +276,13 @@ export async function initializeUI() {
   };
 
   // Wire static shell event handlers once.
+  select(AccountFilterInput).on("input", (e) => {
+    accountFilter = (e.currentTarget as HTMLInputElement).value;
+    if (store.state.SelectedAccount) {
+      renderSidebar(store.state);
+    }
+  });
+
   select(DateRangeSelect)
     .on("change", (e) => {
       const sel = e.currentTarget as HTMLSelectElement;
@@ -275,7 +354,11 @@ export async function initializeUI() {
     .on("change", (e) => {
       const sel = e.currentTarget as HTMLSelectElement;
       const account = Accounts[sel.value];
-      if (account) store.selectRoot(account);
+      if (account) {
+        accountFilter = "";
+        select(AccountFilterInput).property("value", "");
+        store.selectRoot(account);
+      }
     })
     .selectAll("option")
     .data(Roots)
@@ -288,13 +371,66 @@ export async function initializeUI() {
     store.setShowClosedAccounts(input.checked);
   });
 
-  store.subscribe(render);
-  store.init({
-    account: initialAccount,
-    startDate: MinDate,
-    endDate: MaxDate,
-    showClosedAccounts: false,
+  // Re-render resizable SVG charts cleanly on container width changes.
+  const bodyEl = document.querySelector<HTMLElement>(ViewBody);
+  if (bodyEl && typeof ResizeObserver !== "undefined") {
+    let lastWidth = bodyEl.clientWidth;
+    let rafId: number | null = null;
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = Math.round(
+        entries[0]?.contentRect.width ?? bodyEl.clientWidth,
+      );
+      if (nextWidth <= 0 || Math.abs(nextWidth - lastWidth) < 4) return;
+      lastWidth = nextWidth;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (!store.state.SelectedAccount) return;
+        const active = resolveActiveView(store.state);
+        if (active.resizable) {
+          active.render(bodyEl, store.state, actions);
+        }
+      });
+    });
+    observer.observe(bodyEl);
+  }
+
+  // Sync navigation state when user uses browser Back/Forward.
+  globalThis.addEventListener?.("hashchange", () => {
+    const currentHash = normalizeHash(globalThis.location?.hash ?? "");
+    if (lastWrittenHash !== null && currentHash === lastWrittenHash) {
+      lastWrittenHash = null;
+      return;
+    }
+    lastWrittenHash = null;
+    syncingFromHash = true;
+    try {
+      const nav = resolveHashNavigation(currentHash, {
+        accounts: Accounts,
+        defaultAccount,
+        minDate: MinDate,
+        maxDate: MaxDate,
+      });
+      store.applyNavigation(nav);
+    } finally {
+      syncingFromHash = false;
+    }
   });
+
+  store.subscribe(render);
+
+  const initialNav = resolveHashNavigation(globalThis.location?.hash ?? "", {
+    accounts: Accounts,
+    defaultAccount,
+    minDate: MinDate,
+    maxDate: MaxDate,
+  });
+  syncingFromHash = true;
+  try {
+    store.init(initialNav);
+  } finally {
+    syncingFromHash = false;
+  }
 
   return store;
 }

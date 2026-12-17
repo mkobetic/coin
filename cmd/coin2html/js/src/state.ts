@@ -171,20 +171,57 @@ export function createStore(policy: ViewPolicy = DefaultViewPolicy) {
 
     init(params: {
       account: Account;
+      view?: string;
       startDate: Date;
       endDate: Date;
       showClosedAccounts?: boolean;
     }): ReadonlySet<UIRegion> {
       Object.assign(state, defaultState());
       state.SelectedAccount = params.account;
-      state.AccountListRoot = params.account;
+      state.AccountListRoot = params.account.getRootAccount();
       state.StartDate = params.startDate;
       state.EndDate = params.endDate;
       state.ShowClosedAccounts = params.showClosedAccounts ?? false;
       const available = policy.availableViews(
         params.account.getRootAccount().name,
       );
-      state.SelectedView = available[0];
+      state.SelectedView =
+        params.view && available.includes(params.view)
+          ? params.view
+          : available[0];
+      ensureAggregationInvariant();
+      return emit(["sidebar", "header", "viewControls", "viewBody", "details"]);
+    },
+
+    applyNavigation(params: {
+      account: Account;
+      view?: string;
+      startDate: Date;
+      endDate: Date;
+      showClosedAccounts: boolean;
+    }): ReadonlySet<UIRegion> {
+      const nextRoot = params.account.getRootAccount();
+      const prevRoot = state.AccountListRoot?.getRootAccount();
+      const needsSidebarReroot =
+        !state.AccountListRoot ||
+        prevRoot !== nextRoot ||
+        params.account.isParentOf(state.AccountListRoot);
+
+      state.SelectedAccount = params.account;
+      if (needsSidebarReroot) {
+        state.AccountListRoot = nextRoot;
+      }
+      state.StartDate = params.startDate;
+      state.EndDate = params.endDate;
+      state.ShowClosedAccounts = params.showClosedAccounts;
+      state.View.ExcludeSubAccounts = [];
+      state.Details = null;
+      const available = policy.availableViews(nextRoot.name);
+      state.SelectedView =
+        params.view && available.includes(params.view)
+          ? params.view
+          : available[0];
+      updateAggregationForTimeRange(state);
       ensureAggregationInvariant();
       return emit(["sidebar", "header", "viewControls", "viewBody", "details"]);
     },

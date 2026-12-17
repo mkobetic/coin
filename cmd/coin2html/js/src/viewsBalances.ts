@@ -1,6 +1,6 @@
 import type { Account } from "./account";
 import type { Amount } from "./commodity";
-import { createDataTable } from "./controls";
+import { createDataTable, onActivateKey, renderEmptyState } from "./controls";
 import type { AppState, ViewActions } from "./state";
 import { balanceDepthControl, type ViewDefinition } from "./viewTypes";
 
@@ -40,6 +40,10 @@ export function renderBalances(
   model: BalancesModel,
   actions: ViewActions,
 ): void {
+  if (model.rows.length === 0) {
+    renderEmptyState(container, "No account balances to display.");
+    return;
+  }
   container.replaceChildren();
   const table = createDataTable(container, ["Balance", "Total", "Account"]);
 
@@ -50,9 +54,15 @@ export function renderBalances(
     .join("tr")
     .classed("even", (_, i) => i % 2 == 0)
     .classed("clickable", (r) => r.account !== model.account)
+    .attr("tabindex", (r) => (r.account !== model.account ? 0 : null))
     .on("click", (_, r) => {
       if (r.account !== model.account) {
         actions.selectAccount(r.account);
+      }
+    })
+    .on("keydown", (e: KeyboardEvent, r) => {
+      if (r.account !== model.account) {
+        onActivateKey(e, () => actions.selectAccount(r.account));
       }
     })
     .selectAll("td")

@@ -16,6 +16,7 @@ import {
   balanceOrSum,
   dateToString,
   decodeImportedData,
+  filterAccounts,
   groupByWithSubAccounts,
   last,
   type PostingGroup,
@@ -248,5 +249,27 @@ describe("decodeImportedData", () => {
   it("rejects on corrupt gzip payload", async () => {
     const notGzip = Buffer.from("not gzip data", "utf8").toString("base64");
     await assert.rejects(() => decodeImportedData(notGzip, "gzip+base64"));
+  });
+});
+
+describe("filterAccounts", () => {
+  beforeEach(() => {
+    loadFixture("basic");
+  });
+
+  it("matches case-insensitively on relative and full names", () => {
+    const root = Accounts.Assets;
+    const all = root.allChildren();
+    assert.equal(filterAccounts(all, root, "").length, all.length);
+    assert.equal(filterAccounts(all, root, "   ").length, all.length);
+    assert.deepEqual(
+      filterAccounts(all, root, "check").map((a) => a.fullName),
+      ["Assets:Bank:Checking"],
+    );
+    assert.deepEqual(
+      filterAccounts(all, root, "SAVINGS").map((a) => a.fullName),
+      ["Assets:Bank:Savings"],
+    );
+    assert.deepEqual(filterAccounts(all, root, "nomatch"), []);
   });
 });

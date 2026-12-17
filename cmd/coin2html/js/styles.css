@@ -44,9 +44,20 @@
   --chart-hover-fill: #788291;
 }
 
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
 body {
   background-color: var(--bg);
   color: var(--fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
 }
 
 a {
@@ -57,18 +68,26 @@ a:visited {
   color: var(--link-visited);
 }
 
-#main h1 a {
+button.breadcrumb-link {
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  margin: 0;
   color: inherit;
+  font: inherit;
   cursor: pointer;
 }
 
-#main h1 a:hover {
+button.breadcrumb-link:hover {
+  background: transparent;
   text-decoration: underline;
 }
 
 #container {
   display: flex;
   flex-direction: row;
+  height: 100vh;
+  overflow: hidden;
 }
 
 select,
@@ -114,25 +133,68 @@ button:hover:not(:disabled) {
 /* SIDEBAR */
 
 #sidebar {
-  display: flex; /* override display: block to make flex-direction work */
+  display: flex;
   flex-direction: column;
-  flex-basis: 15%; /* horizontal screen proportion */
+  flex: 0 0 18%;
+  min-width: 14rem;
+  max-width: 24rem;
+  height: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--control-border);
+}
+
+#sidebar input#accountFilter {
+  padding: 3px 6px;
+  box-sizing: border-box;
 }
 
 #sidebar ul#accounts {
   list-style-type: none;
-  padding: 3px;
-  margin: 3px;
+  padding: 3px 0;
+  margin: 3px 0 0;
   overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
 }
-#sidebar ul#accounts li:hover {
+
+#sidebar button.account-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  margin: 0;
+  padding: 3px 6px;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sidebar button.account-item:hover {
   background-color: var(--hover-bg);
+}
+
+#sidebar button.account-item.selected {
+  background-color: var(--table-header-bg);
+  color: var(--table-header-fg);
+  font-weight: 600;
 }
 
 /* MAIN SECTION */
 
 #main {
-  flex-basis: 85%; /* horizontal screen proportion */
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 #main h1 {
   margin: 0.3em; /* reduce margin */
@@ -140,9 +202,29 @@ button:hover:not(:disabled) {
 
 #main #header {
   display: flex;
-  flex-basis: 100%;
   justify-content: space-between; /* align header actions to the right */
   align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+#viewContent {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#viewBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.empty-state {
+  margin: 1.5em 0.5em;
+  opacity: 0.75;
+  font-style: italic;
 }
 
 #main #header #header-actions {
@@ -236,10 +318,17 @@ td.amount {
 /* CHART */
 .treemap rect {
   stroke: var(--treemap-stroke);
+  cursor: pointer;
 }
 
 .treemap text {
   fill: var(--treemap-text);
+  cursor: pointer;
+}
+
+.layer rect,
+.legend text {
+  cursor: pointer;
 }
 
 .layer text {
@@ -247,6 +336,7 @@ td.amount {
   text-anchor: end;
   font-family: sans-serif;
   font-size: 11px;
+  pointer-events: none;
 }
 
 .legend text {
@@ -257,4 +347,29 @@ td.amount {
 
 .layer rect:hover {
   fill: var(--chart-hover-fill);
+}
+
+@media (max-width: 800px) {
+  #container {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  #sidebar {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: 30vh;
+    border-right: none;
+    border-bottom: 1px solid var(--control-border);
+  }
+  #main {
+    height: auto;
+    overflow: visible;
+  }
+  #viewBody {
+    overflow: visible;
+  }
 }

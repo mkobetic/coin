@@ -17,11 +17,13 @@ It is designed to be developed, tested, and linted independently of the parent G
 - `head.html`, `body.html`, `styles.css`: Static HTML skeleton and styles.
 - `src/commodity.ts`: `Commodity`, `Amount` (float-based for UI visualization), `Price`, and weekly time-scale price `Conversion` functions (`newConversion`, `composeConversions`).
 - `src/account.ts`: `Account`, `Transaction`, `Posting` models, tree traversal (`allChildren`, `withAllChildPostings`), and JSON loaders.
-- `src/utils.ts`: Date helpers, `groupBy`, `PostingGroup`, `AccountPostingGroups`, `topN`, and account name shortening.
-- `src/ui.ts`: Entrypoint (`initializeUI`) that reads `#importedJournal` from the DOM, decodes it, calls `loadJournal()`, and wires top-level controls.
-- `src/views.ts`: Global UI `State`, `Aggregation` intervals (`None`, `Weekly`, `Monthly`, `Quarterly`, `Yearly`), `AggregationStyle` (`Flows` vs. `Balances`), view registry (`Views`), and view control bar rendering.
-- `src/viewsBalances.ts`, `src/viewsBalancesChart.ts`, `src/viewsRegister.ts`, `src/viewsAggregatedRegisterChart.ts`: Individual tabular and chart view implementations.
-- `spec/`: Node test runner (`node:test`) suites (`fixtures.spec.ts`, `account.spec.ts`, `commodity.spec.ts`, `utils.spec.ts`, `setup.ts`) and fixture journals (`spec/fixtures/*.test`, `spec/fixtures/*.coin`, and generated `*.json`).
+- `src/utils.ts`: Date helpers, `Aggregation` intervals, `AggregationStyle`, `groupBy`, `PostingGroup`, `AccountPostingGroups`, `topN`, `filterAccounts`, and account name shortening.
+- `src/state.ts`: Pure centralized `AppState` / `createStore()` with scoped invalidation regions (`sidebar`, `header`, `viewControls`, `viewBody`, `details`).
+- `src/dateRange.ts`, `src/theme.ts`, `src/hashState.ts`: Pure date-range presets/stepping, light/dark theme persistence, and URL hash state encoding/decoding.
+- `src/controls.ts`, `src/viewTypes.ts`, `src/viewRegistry.ts`, `src/details.ts`: Declarative toolbar controls (`syncViewControls`), `ViewDefinition` contract, view registry (`Views`), and native `<dialog>` Details controller.
+- `src/viewsBalances.ts`, `src/viewsBalancesChart.ts`, `src/viewsRegister.ts`, `src/viewsAggregatedRegisterChart.ts`: Pure `prepare*` view models and D3 renderers for tabular and chart views.
+- `src/ui.ts`: Entrypoint (`initializeUI`) that reads `#importedJournal`, boots the store, wires shell controls, `ResizeObserver`, and `hashchange` sync.
+- `spec/`: Node test runner (`node:test`) suites (`fixtures.spec.ts`, `account.spec.ts`, `commodity.spec.ts`, `dateRange.spec.ts`, `hashState.spec.ts`, `state.spec.ts`, `theme.spec.ts`, `utils.spec.ts`, `views.spec.ts`, `viewsBalances.spec.ts`, `viewsBalancesChart.spec.ts`, `viewsRegister.spec.ts`, `viewsAggregatedRegisterChart.spec.ts`, `setup.ts`) and fixture journals (`spec/fixtures/*.test`, `spec/fixtures/*.coin`, and generated `*.json`).
 
 ## JSON Data Contract
 

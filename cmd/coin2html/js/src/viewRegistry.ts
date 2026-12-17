@@ -11,6 +11,7 @@ export interface RegisteredView {
   readonly id: string;
   readonly label: string;
   readonly requireAggregation: boolean;
+  readonly resizable: boolean;
   controls(state: Readonly<AppState>, actions: ViewActions): ControlSpec[];
   render(
     container: HTMLElement,
@@ -28,6 +29,7 @@ export function configureView<TModel>(
     id: view.id,
     label: view.label,
     requireAggregation: Boolean(view.requireAggregation),
+    resizable: Boolean(view.resizable),
     controls: (state, actions) => view.controls(state, actions),
     render: (container, state, actions) => {
       const model = view.prepare(state, options);

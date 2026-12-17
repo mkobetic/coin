@@ -2,7 +2,12 @@ import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account, Posting } from "./account";
 import { Amount } from "./commodity";
-import { type ControlSpec, createDataTable } from "./controls";
+import {
+  type ControlSpec,
+  createDataTable,
+  onActivateKey,
+  renderEmptyState,
+} from "./controls";
 import type { AppState, ViewActions } from "./state";
 import {
   Aggregation,
@@ -329,11 +334,19 @@ export function renderRegister(
 ): void {
   container.replaceChildren();
   if (model.mode === "full") {
+    if (model.rows.length === 0) {
+      renderEmptyState(container, "No postings in the selected date range.");
+      return;
+    }
     renderPostingTable(container, model);
     return;
   }
 
   if (model.mode === "aggregated") {
+    if (model.rows.length === 0) {
+      renderEmptyState(container, "No periods in the selected date range.");
+      return;
+    }
     const table = createDataTable(container, model.columns);
     table
       .append("tbody")
@@ -346,8 +359,20 @@ export function renderRegister(
       .join("td")
       .classed("amount", (c) => c.isAmount)
       .classed("clickable", true)
+      .attr("tabindex", 0)
       .text((c) => c.text)
-      .on("click", (_, c) => actions.openDetails(c.group));
+      .on("click", (_, c) => actions.openDetails(c.group))
+      .on("keydown", (e: KeyboardEvent, c) =>
+        onActivateKey(e, () => actions.openDetails(c.group)),
+      );
+    return;
+  }
+
+  if (model.rows.length === 0 || model.subAccountHeaders.length === 0) {
+    renderEmptyState(
+      container,
+      "No subaccount postings in the selected date range.",
+    );
     return;
   }
 
@@ -358,8 +383,16 @@ export function renderRegister(
     .data(model.subAccountHeaders)
     .join("th")
     .classed("clickable", (h) => Boolean(h.account))
+    .attr("tabindex", (h) => (h.account ? 0 : null))
+    .attr("title", (h) => (h.account ? "Click to exclude subaccount" : null))
     .on("click", (_, h) => {
       if (h.account) actions.excludeSubAccount(h.account);
+    })
+    .on("keydown", (e: KeyboardEvent, h) => {
+      if (h.account) {
+        const acc = h.account;
+        onActivateKey(e, () => actions.excludeSubAccount(acc));
+      }
     })
     .text((h) => h.label);
   header.insert("th", ":first-child").text("Date");
@@ -377,8 +410,12 @@ export function renderRegister(
     .join("td")
     .classed("amount", (c) => c.isAmount)
     .classed("clickable", true)
+    .attr("tabindex", 0)
     .text((c) => c.text)
-    .on("click", (_, c) => actions.openDetails(c.group, true));
+    .on("click", (_, c) => actions.openDetails(c.group, true))
+    .on("keydown", (e: KeyboardEvent, c) =>
+      onActivateKey(e, () => actions.openDetails(c.group, true)),
+    );
 }
 
 export const RegisterView: ViewDefinition<RegisterModel> = {

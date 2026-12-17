@@ -10,9 +10,10 @@ import { interpolateBlues } from "d3-scale-chromatic";
 import { select } from "d3-selection";
 import type { Account } from "./account";
 import type { Amount } from "./commodity";
+import { onActivateKey, renderEmptyState } from "./controls";
 import type { AppState, ViewActions } from "./state";
 import { getCurrentTheme, type Theme } from "./theme";
-import type { AccountBalanceAndTotal } from "./utils";
+import { type AccountBalanceAndTotal, dateToString } from "./utils";
 import {
   balanceDepthControl,
   type ViewCategoryOptions,
@@ -120,9 +121,17 @@ export function renderBalancesChart(
   model: BalancesChartModel,
   actions: ViewActions,
 ): void {
+  if ((model.root.value ?? 0) <= 0) {
+    renderEmptyState(
+      container,
+      `No positive balances to chart as of ${dateToString(model.date)}.`,
+    );
+    return;
+  }
   container.replaceChildren();
   const view = select(container);
-  const width = Math.max(container.clientWidth || 1200, 600);
+  const measured = container.clientWidth;
+  const width = measured > 0 ? Math.max(measured, 360) : 1200;
   const height = Math.max(1600 - width * 0.67, 400);
   const tm = treemap<AccountBalanceAndTotal>()
     .size([width, height])
@@ -153,7 +162,13 @@ export function renderBalancesChart(
     .selectAll("g")
     .data((d) => d)
     .join("g")
-    .attr("transform", (d) => `translate(${d.x0},${d.y0})`);
+    .attr("transform", (d) => `translate(${d.x0},${d.y0})`)
+    .attr("tabindex", 0)
+    .attr("role", "button")
+    .attr("aria-label", ({ data }) => formatTreemapTitle(data))
+    .on("keydown", (e: KeyboardEvent, { data }) => {
+      onActivateKey(e, () => actions.selectAccount(data.account));
+    });
 
   node.append("title").text(({ data }) => formatTreemapTitle(data));
 
@@ -226,6 +241,7 @@ export function updateBalancesChartTheme(
 export const BalancesChartView: ViewDefinition<BalancesChartModel> = {
   id: "Balances - Chart",
   label: "Balances - Chart",
+  resizable: true,
   controls: (state, actions) => [balanceDepthControl(state, actions)],
   prepare: prepareBalancesChartModel,
   render: renderBalancesChart,

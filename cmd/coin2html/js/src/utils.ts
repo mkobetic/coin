@@ -210,6 +210,20 @@ export function last<T>(list: T[]): T | undefined {
   return list[list.length - 1];
 }
 
+export function filterAccounts(
+  accounts: Account[],
+  root: Account,
+  query: string,
+): Account[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return accounts;
+  return accounts.filter(
+    (acc) =>
+      root.relativeName(acc).toLowerCase().includes(normalized) ||
+      acc.fullName.toLowerCase().includes(normalized),
+  );
+}
+
 export function shortenAccountName(name: string, size: number) {
   if (name.length <= size) return name;
   const parts = name.split(":");

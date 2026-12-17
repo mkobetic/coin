@@ -4,6 +4,7 @@ import { schemeCategory10, schemeTableau10 } from "d3-scale-chromatic";
 import { select } from "d3-selection";
 import type { TimeInterval } from "d3-time";
 import type { Account } from "./account";
+import { onActivateKey, renderEmptyState } from "./controls";
 import type { AppState, ViewActions } from "./state";
 import { getCurrentTheme, type Theme } from "./theme";
 import {
@@ -136,6 +137,17 @@ export function renderAggregatedChart(
   model: AggregatedChartModel,
   actions: ViewActions,
 ): void {
+  if (
+    model.series.length === 0 ||
+    model.dates.length === 0 ||
+    model.maxValue <= 0
+  ) {
+    renderEmptyState(
+      container,
+      "No positive aggregated data to chart in the selected date range.",
+    );
+    return;
+  }
   container.replaceChildren();
   const rowHeight = 15;
   const margin = { top: 3 * rowHeight, right: 50, bottom: 50, left: 100 };
@@ -151,15 +163,11 @@ export function renderAggregatedChart(
     .attr("width", "100%")
     .attr("height", svgHeight);
 
-  const width =
-    Math.max(
-      Math.floor(
-        svg.property("width")?.baseVal.value || container.clientWidth || 800,
-      ),
-      800,
-    ) -
-    margin.left -
-    margin.right;
+  const measured =
+    Math.floor(svg.property("width")?.baseVal.value || 0) ||
+    container.clientWidth;
+  const outerWidth = measured > 0 ? Math.max(measured, 360) : 800;
+  const width = Math.max(outerWidth - margin.left - margin.right, 160);
 
   const chart = svg
     .append("g")
@@ -237,12 +245,24 @@ export function renderAggregatedChart(
   legend
     .append("text")
     .style("fill", (_, i) => contrastTextColor(z(i)))
+    .attr("tabindex", (s) => (s.account ? 0 : null))
+    .attr("role", (s) => (s.account ? "button" : null))
     .text((s) => s.label)
     .attr("x", (_, i) => w * i + 10)
     .attr("y", textOffset)
     .on("click", (_, s) => {
       if (s.account) actions.excludeSubAccount(s.account);
-    });
+    })
+    .on("keydown", (e: KeyboardEvent, s) => {
+      if (s.account) {
+        const acc = s.account;
+        onActivateKey(e, () => actions.excludeSubAccount(acc));
+      }
+    })
+    .append("title")
+    .text((s) =>
+      s.account ? `Click to exclude ${s.account.fullName}` : "Other",
+    );
 }
 
 export function updateAggregatedChartTheme(
@@ -282,6 +302,7 @@ export const AggregatedRegisterChartView: ViewDefinition<AggregatedChartModel> =
     id: "Aggregated Register - Chart",
     label: "Aggregated Register - Chart",
     requireAggregation: true,
+    resizable: true,
     controls: (state, actions) => [
       aggregateControl(state, actions, false),
       aggregationStyleControl(state, actions),

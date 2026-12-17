@@ -13,6 +13,7 @@ export interface ViewDefinition<TModel = unknown> {
   id: string;
   label: string;
   requireAggregation?: boolean;
+  resizable?: boolean;
   controls(state: Readonly<AppState>, actions: ViewActions): ControlSpec[];
   prepare(state: Readonly<AppState>, opts: ViewCategoryOptions): TModel;
   render(container: HTMLElement, model: TModel, actions: ViewActions): void;

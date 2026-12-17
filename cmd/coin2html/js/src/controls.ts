@@ -52,6 +52,21 @@ export function parsePositiveInt(value: string, fallback: number): number {
   return Math.max(1, parsed);
 }
 
+export function renderEmptyState(
+  container: HTMLElement,
+  message: string,
+): void {
+  container.replaceChildren();
+  select(container).append("p").attr("class", "empty-state").text(message);
+}
+
+export function onActivateKey(e: KeyboardEvent, handler: () => void): void {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    handler();
+  }
+}
+
 export function createDataTable(container: HTMLElement, labels: string[]) {
   const table = select(container).append("table").classed("data-table", true);
   table

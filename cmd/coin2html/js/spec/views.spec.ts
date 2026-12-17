@@ -53,6 +53,10 @@ describe("viewRegistry and control helpers", () => {
     assert.equal(viewRequiresAggregation("Aggregated Register - Chart"), true);
     assert.equal(viewRequiresAggregation("Register"), false);
     assert.equal(viewRequiresAggregation("Balances"), false);
+    assert.equal(Views.Assets["Balances - Chart"].resizable, true);
+    assert.equal(Views.Assets["Aggregated Register - Chart"].resizable, true);
+    assert.equal(Views.Assets.Balances.resizable, false);
+    assert.equal(Views.Assets.Register.resizable, false);
   });
 
   it("parsePositiveInt clamps non-positive values and keeps fallback on NaN", () => {
